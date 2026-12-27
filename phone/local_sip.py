@@ -12,7 +12,7 @@ from phone.audio import MIC, OUT, endpoint, level, play, recording
 
 LOOPBACK = "127.0.0.1"
 CONFIG = """sip_listen 127.0.0.1:5068
-net_interface lo
+net_interface 127.0.0.1
 audio_player alsa,pulse
 audio_source alsa,pulse
 audio_alert alsa,pulse
@@ -20,7 +20,7 @@ audio_buffer 20-160
 module_path /usr/lib/baresip/modules
 module g711.so
 module alsa.so
-module_app account.so
+module_tmp account.so
 module_app menu.so
 """
 # 1 kHz G.711 mu-law, 20 ms per packet at 8 kHz.
@@ -108,9 +108,10 @@ def media(sock, port):
     return peaks
 
 
-def call(directory, sip, rtp):
+def call(directory, sip, rtp, diagnostics):
+    output = None if diagnostics else sp.DEVNULL
     with sp.Popen(["baresip", "-4", "-f", directory, "-t", "18"], env=endpoint(False),
-                  stdin=sp.DEVNULL, stdout=sp.DEVNULL, stderr=sp.DEVNULL) as client:
+                  stdin=sp.DEVNULL, stdout=output, stderr=output) as client:
         try:
             peer = registration(sip)
             sdp = (f"v=0\r\no=test 1 1 IN IP4 {LOOPBACK}\r\ns=probe\r\nc=IN IP4 {LOOPBACK}\r\n"
@@ -132,7 +133,7 @@ def call(directory, sip, rtp):
                 client.kill()
 
 
-def check():
+def check(diagnostics=False):
     results = []
     with tempfile.TemporaryDirectory() as folder:
         Path(folder, "config").write_text(CONFIG)
@@ -145,5 +146,5 @@ def check():
                 Path(folder, "accounts").write_text(
                     f"<sip:phone@{LOOPBACK}:{sip.getsockname()[1]};transport=udp>"
                     ";regint=120;answermode=auto;audio_codecs=PCMU/8000/1\n")
-                results.append(call(folder, sip, rtp))
+                results.append(call(folder, sip, rtp, diagnostics))
     return f"Two registrations, calls and hangups. PCM peaks {results}"

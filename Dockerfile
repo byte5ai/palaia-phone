@@ -20,4 +20,4 @@ USER 10001:10001
 EXPOSE 8000 6080
 HEALTHCHECK --interval=15s --timeout=8s --start-period=25s --retries=3 \
     CMD ["python", "-m", "phone.health"]
-ENTRYPOINT ["dbus-run-session", "--", "python", "-m", "phone.runtime"]
+ENTRYPOINT ["sh", "-ec", "mkdir -p -m 700 \"$XDG_RUNTIME_DIR\" \"$HOME\" && exec dbus-run-session -- python -m phone.runtime"]

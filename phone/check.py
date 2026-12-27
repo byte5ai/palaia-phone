@@ -25,7 +25,7 @@ def check():
             raise RuntimeError("expected an idle graph, got " + str(audio.status()))
         print("Offline:", audio.offline(), flush=True)
         audio.wait_for(idle)
-        print("SIP:", local_sip.check(), flush=True)
+        print("SIP:", local_sip.check(diagnostics="--ci" in sys.argv), flush=True)
         audio.wait_for(idle)
 
 

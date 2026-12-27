@@ -23,3 +23,12 @@ jobs:
         run: HOME="$RUNNER_TEMP" python3 -B -m unittest discover -s tests -v
       - name: Build and exercise the isolated image
         run: script/test-container
+      - name: Save tested image
+        run: docker save palaia-phone:check | gzip -1 > "${RUNNER_TEMP}/phone-amd64.tar.gz"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: phone-amd64
+          path: ${{ runner.temp }}/phone-amd64.tar.gz
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
