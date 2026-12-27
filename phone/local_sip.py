@@ -108,6 +108,14 @@ def media(sock, port):
     return peaks
 
 
+class ProbeError(RuntimeError):
+    """Expose a stable reason to the UI without displaying diagnostic data."""
+
+    def __init__(self, reason, message):
+        super().__init__(message)
+        self.reason = reason
+
+
 def voice_problem(state):
     if not state["paths_ready"]:
         return "Audio devices unavailable. Restart the add-on."
@@ -130,9 +138,16 @@ FRAME_SECONDS = 0.02
 TEST_FRAMES = 500
 MIN_PACKETS = TEST_FRAMES * 9 // 10
 MAX_GAP_SECONDS = 1.0
+FRAMES_PER_POINT = 5
+METER_POINTS = TEST_FRAMES // FRAMES_PER_POINT
 
 
-def live_media(sock, port):
+def pcmu_peak(payload):
+    # G.711 mu-law magnitude is inverted.
+    return 127 - min(sample & 127 for sample in payload)
+
+
+def live_media(sock, port, report=None):
     """Send a short cue and silence. Count active RTP frames without retaining speech."""
     active = 0
     received = set()
@@ -140,6 +155,9 @@ def live_media(sock, port):
     start = time.monotonic()
     stop = RUNTIME / "stop"
     next_check = last_packet = start
+    if report:
+        report(stage="live", started=start)
+    peak = sent = 0
     for seq in range(TEST_FRAMES):
         if stop.exists():
             return "Stopped"
@@ -147,16 +165,17 @@ def live_media(sock, port):
             next_check += 0.5
             state = status()
             if problem := voice_problem(state):
-                raise RuntimeError(problem)
+                raise ProbeError("voice", problem)
             if seq > 50 and not (state["sip_microphone"] == state["sip_playback"] == 1):
-                raise RuntimeError("SIP streams missing")
+                raise ProbeError("drop", "SIP streams missing")
         payload = PAYLOAD if 20 <= seq < 30 else b"\xff" * 160
+        sent = max(sent, pcmu_peak(payload))
         sock.sendto(struct.pack("!BBHII", 128, 0, seq, seq * 160, 1234) + payload,
                     (LOOPBACK, port))
         time.sleep(max(0, start + (seq + 1) * FRAME_SECONDS - time.monotonic()))
         now = time.monotonic()
         if now - last_packet >= MAX_GAP_SECONDS:
-            raise RuntimeError("Return audio interrupted for one second. Restart the local call.")
+            raise ProbeError("drop", "Return audio interrupted for one second. Restart the local call.")
         for _ in range(10):
             try:
                 data, peer = sock.recvfrom(2048)
@@ -171,16 +190,23 @@ def live_media(sock, port):
                 continue
             received.add(number)
             last_packet = now
-            active += any((sample & 127) < 80 for sample in data[12:])
+            magnitude = pcmu_peak(data[12:])
+            active += magnitude > 47
+            peak = max(peak, magnitude)
+        if report and (seq + 1) % FRAMES_PER_POINT == 0:
+            # Only coarse peaks and counts leave the meter, never sample bytes.
+            report(point=seq // FRAMES_PER_POINT, sent=sent, peak=peak,
+                   packets=len(received), active=active)
+            peak = sent = 0
     packets = len(received)
     if packets < MIN_PACKETS:
-        raise RuntimeError(f"Incomplete return audio ({packets}/{TEST_FRAMES} packets). Retry the call.")
+        raise ProbeError("loss", f"Incomplete return audio ({packets}/{TEST_FRAMES} packets). Retry the call.")
     if not active:
-        raise RuntimeError("No return signal. Ask the dot to speak during the test and retry.")
+        raise ProbeError("silent", "No return signal. Ask the dot to speak during the test and retry.")
     return f"Local call ended. Signal in {active} of {packets} packets. Speech not verified."
 
 
-def call(directory, sip, rtp, diagnostics, live=False):
+def call(directory, sip, rtp, diagnostics, live=False, report=None):
     output = None if diagnostics else sp.DEVNULL
     with sp.Popen(["baresip", "-4", "-f", directory, "-t", "18"], env=endpoint(False),
                   stdin=sp.DEVNULL, stdout=output, stderr=output) as client:
@@ -194,7 +220,7 @@ def call(directory, sip, rtp, diagnostics, live=False):
             exchange(sip, peer, "ACK", target, tag=tag)
             try:
                 port = int(re.search(r"m=audio (\d+)", reply)[1])
-                return live_media(rtp, port) if live else media(rtp, port)
+                return live_media(rtp, port, report) if live else media(rtp, port)
             finally:
                 exchange(sip, peer, "BYE", target, tag=tag)
         finally:
@@ -205,7 +231,7 @@ def call(directory, sip, rtp, diagnostics, live=False):
                 client.kill()
 
 
-def check(diagnostics=False, live=False):
+def check(diagnostics=False, live=False, report=None):
     results = []
     with tempfile.TemporaryDirectory() as folder:
         Path(folder, "config").write_text(CONFIG)
@@ -218,7 +244,7 @@ def check(diagnostics=False, live=False):
                 Path(folder, "accounts").write_text(
                     f"<sip:phone@{LOOPBACK}:{sip.getsockname()[1]};transport=udp>"
                     ";regint=120;answermode=auto;audio_codecs=PCMU/8000/1\n")
-                results.append(call(folder, sip, rtp, diagnostics, live))
+                results.append(call(folder, sip, rtp, diagnostics, live, report))
     if live:
         return results[0]
     return f"Two registrations, calls and hangups. PCM peaks {results}"
