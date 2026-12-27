@@ -6,6 +6,13 @@ from phone import audio, check, local_sip
 from pathlib import Path
 
 
+def devices():
+    def device(index):
+        return {"index": index, "mute": False}
+    return ({audio.OUT: device(1), audio.IN: device(2)},
+            {audio.OUT + ".monitor": device(3), audio.IN + ".monitor": device(4), audio.MIC: device(5)})
+
+
 class PhoneTests(unittest.TestCase):
     def test_catalog_matches_the_tested_manifest(self):
         manifest = json.loads(Path("manifest.json").read_text())
@@ -15,11 +22,29 @@ class PhoneTests(unittest.TestCase):
         self.assertEqual(entry["container"], {"port": 8000, "web_port": 6080, "path": "/mcp"})
 
     def test_live_requires_exactly_one_browser_pair(self):
-        state = dict(paths_ready=True, ambiguous=False, browser_playback=1, browser_microphone=1)
+        state = dict(paths_ready=True, ambiguous=False, browser_playback=1, browser_microphone=1,
+                     inactive_streams=0, muted_device=False)
         self.assertTrue(local_sip.voice_ready(state))
         for change in (dict(ambiguous=True), dict(browser_playback=2), dict(browser_microphone=0)):
             self.assertFalse(local_sip.voice_ready(state | change))
         self.assertFalse(local_sip.voice_ready({"paths_ready": False}))
+
+    def test_only_active_streams_from_one_browser_are_ready(self):
+        sinks, sources = devices()
+        with patch.object(audio, "graph", return_value=(sinks, sources)):
+            def ready(playback, capture):
+                with patch.object(audio, "items", side_effect=[[playback], [capture]]):
+                    return local_sip.voice_ready(audio.status())
+
+            stream = dict(properties={"application.process.binary": "firefox-esr"}, mute=False, corked=False)
+            playback, capture = dict(stream, sink=1), dict(stream, source=5)
+            self.assertTrue(ready(playback, capture))
+            for flags in (dict(mute=True), dict(corked=True), dict(mute=None), dict(corked=None)):
+                self.assertFalse(ready(playback | flags, capture))
+                self.assertFalse(ready(playback, capture | flags))
+            self.assertFalse(ready(playback, dict(capture, properties={"application.process.binary": "chrome"})))
+            sources[audio.MIC]["mute"] = True
+            self.assertFalse(ready(playback, capture))
 
     def test_isolation_detects_crossed_or_leaking_signals(self):
         with patch.object(audio, "recording") as recorder, patch.object(audio, "play"), \
@@ -49,11 +74,10 @@ class PhoneTests(unittest.TestCase):
             ctl.assert_not_called()
 
     def test_reporting_does_not_disclose_stream_details(self):
-        sinks = {audio.OUT: 1, audio.IN: 2}
-        sources = {audio.OUT + ".monitor": 3, audio.IN + ".monitor": 4, audio.MIC: 5}
-        playback = {"properties": {"application.process.binary": "chromium",
+        sinks, sources = devices()
+        playback = {"mute": False, "corked": False, "properties": {"application.process.binary": "chromium",
                                    "media.name": "PRIVATE"}, "sink": 1}
-        capture = {"properties": {"application.process.binary": "chromium"}, "source": 5}
+        capture = {"mute": False, "corked": False, "properties": {"application.process.binary": "chromium"}, "source": 5}
         with patch.object(audio, "graph", return_value=(sinks, sources)), \
                 patch.object(audio, "items", side_effect=[[playback], [capture],
                                                           [playback, playback], [capture],

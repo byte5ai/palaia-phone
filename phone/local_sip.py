@@ -108,42 +108,75 @@ def media(sock, port):
     return peaks
 
 
+def voice_problem(state):
+    if not state["paths_ready"]:
+        return "Audio devices unavailable. Restart the add-on."
+    if state["ambiguous"]:
+        return "Close other tabs and use one voice chat."
+    if state["muted_device"] or state["inactive_streams"]:
+        return "Unmute the audio devices and resume Voice."
+    if state["browser_microphone"] != 1 or state["browser_playback"] != 1:
+        return "Start Voice in the browser and allow microphone access."
+    return None
+
+
 def voice_ready(state):
-    return (state["paths_ready"] and not state["ambiguous"]
-            and state["browser_microphone"] == state["browser_playback"] == 1)
+    return voice_problem(state) is None
+
+
+# The local test phone sends 20 ms G.711 frames. Measure continuity as
+# well as coverage so that a startup packet or a burst cannot pass.
+FRAME_SECONDS = 0.02
+TEST_FRAMES = 500
+MIN_PACKETS = TEST_FRAMES * 9 // 10
+MAX_GAP_SECONDS = 1.0
 
 
 def live_media(sock, port):
     """Send a short cue and silence. Count active RTP frames without retaining speech."""
-    active = packets = 0
+    active = 0
+    received = set()
     sock.setblocking(False)
     start = time.monotonic()
     stop = RUNTIME / "stop"
-    next_check = start
-    for seq in range(500):
+    next_check = last_packet = start
+    for seq in range(TEST_FRAMES):
         if stop.exists():
             return "Stopped"
         if time.monotonic() >= next_check:
             next_check += 0.5
             state = status()
-            if not voice_ready(state):
-                raise RuntimeError("voice streams changed")
+            if problem := voice_problem(state):
+                raise RuntimeError(problem)
             if seq > 50 and not (state["sip_microphone"] == state["sip_playback"] == 1):
                 raise RuntimeError("SIP streams missing")
         payload = PAYLOAD if 20 <= seq < 30 else b"\xff" * 160
         sock.sendto(struct.pack("!BBHII", 128, 0, seq, seq * 160, 1234) + payload,
                     (LOOPBACK, port))
-        time.sleep(max(0, start + (seq + 1) * 0.02 - time.monotonic()))
+        time.sleep(max(0, start + (seq + 1) * FRAME_SECONDS - time.monotonic()))
+        now = time.monotonic()
+        if now - last_packet >= MAX_GAP_SECONDS:
+            raise RuntimeError("Return audio interrupted for one second. Restart the local call.")
         for _ in range(10):
             try:
                 data, peer = sock.recvfrom(2048)
             except BlockingIOError:
                 break
-            if peer[0] == LOOPBACK and len(data) > 12 and data[1] & 127 == 0:
-                packets += 1
-                active += any((sample & 127) < 80 for sample in data[12:])
-    if not packets:
-        raise RuntimeError("no returning RTP packets")
+            # Only the negotiated local PCMU peer can contribute to the result.
+            if (peer != (LOOPBACK, port) or len(data) != 12 + len(PAYLOAD)
+                    or data[0] != 128 or data[1] & 127 != 0):
+                continue
+            number = data[2:4]
+            if number in received:
+                continue
+            received.add(number)
+            last_packet = now
+            active += any((sample & 127) < 80 for sample in data[12:])
+    packets = len(received)
+    if packets < MIN_PACKETS:
+        raise RuntimeError(f"Incomplete return audio ({packets}/{TEST_FRAMES} packets). Retry the call.")
+    if not active:
+        raise RuntimeError("No return signal. Ask the dot to speak during the test and retry.")
     return f"Local call ended. Signal in {active} of {packets} packets. Speech not verified."
 
 
