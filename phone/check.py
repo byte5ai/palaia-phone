@@ -12,14 +12,14 @@ def idle():
     return state.pop("paths_ready") and not any(state.values())
 
 
-def check():
+def check(*, live=False, diagnostics=False, report=None):
+    """Run the same checks from the desktop and CLI, with optional progress events."""
     with (audio.RUNTIME / "test.lock").open("w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        if "--live" in sys.argv:
+        if live:
             if problem := local_sip.voice_problem(audio.status()):
-                raise RuntimeError(problem)
-            print(local_sip.check(live=True))
-            return
+                raise local_sip.ProbeError("voice", problem)
+            return local_sip.check(live=True, report=report)
         for name in Path("/proc").glob("[0-9]*/comm"):
             try:
                 if name.read_text().strip() in {"chromium", "chrome", "firefox", "firefox-esr"}:
@@ -27,18 +27,21 @@ def check():
             except FileNotFoundError:
                 continue
         if audio.status().get("muted_device"):
-            raise RuntimeError("Unmute the audio devices and retry the checks.")
+            raise local_sip.ProbeError("mute", "Unmute the audio devices and retry the checks.")
         if not idle():
             raise RuntimeError("expected an idle graph, got " + str(audio.status()))
-        print("Offline:", audio.offline(), flush=True)
+        offline = audio.offline(report=report)
         audio.wait_for(idle)
-        print("SIP:", local_sip.check(diagnostics="--ci" in sys.argv), flush=True)
+        if report:
+            report(stage="sip")
+        result = local_sip.check(diagnostics=diagnostics)
         audio.wait_for(idle)
+        return f"Offline: {offline}\nSIP: {result}"
 
 
 if __name__ == "__main__":
     try:
-        check()
+        print(check(live="--live" in sys.argv, diagnostics="--ci" in sys.argv))
     except Exception as error:
         if "--ci" in sys.argv:
             traceback.print_exc()

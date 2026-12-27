@@ -40,7 +40,12 @@ with sp.Popen(audio.pacat(False, audio.OUT), stdin=sp.PIPE) as generator, \
                 raise RuntimeError("muted capture was marked ready")
             audio.pactl("set-source-output-mute", str(source["index"]), "0")
             audio.wait_for(lambda: local_sip.voice_ready(audio.status()))
-            result = local_sip.check(live=True)
+            readings = []
+            result = local_sip.check(live=True, report=lambda **e: readings.append(e))
+            assert readings[0]["stage"] == "live"
+            assert readings[-1]["packets"] >= local_sip.MIN_PACKETS
+            assert any(r["peak"] > 47 for r in readings[1:])
+            assert sum(r["sent"] > 0 for r in readings[1:]) == 2
         print(result)
         if "Signal in 0 " in result or "Local call ended" not in result:
             raise RuntimeError("no synthetic signal in RTP")

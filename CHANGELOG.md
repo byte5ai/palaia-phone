@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.0.1-beta.2
+
+- Guide operators through audio checks, sign-in, Voice and a local test call
+  in a German panel with light and dark themes and a return button in the browser.
+- Display signal levels in both directions, a countdown and packet counts.
+  Distinguish silence, interruption, cancellation and successful signal detection.
+- Require successful audio and SIP checks before browser launch. Block muted,
+  paused or ambiguous streams and reject interrupted or incomplete calls.
+
 ## 0.0.1-beta.1
 
 - Open a visible browser from palaia's dashboard and inspect the two audio paths.

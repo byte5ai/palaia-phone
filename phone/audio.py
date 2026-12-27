@@ -85,6 +85,7 @@ def snapshot():
     muted = any(device.get("mute") is not False for device in devices)
     unexpected = inactive = 0
     browsers = set()
+    paused = {}
     for kind, field, browser, sip in (
         ("sink-inputs", "sink", sinks[OUT], sinks[IN]),
         ("source-outputs", "source", sources[MIC], sources[OUT + ".monitor"]),
@@ -108,7 +109,9 @@ def snapshot():
             # Keep inactive streams in the counts so duplicates still block the test.
             if stream.get("mute") is not False or stream.get("corked") is not False:
                 inactive += 1
-    return {"paths_ready": True, **counts, "unexpected_streams": unexpected,
+                if device == browser["index"]:
+                    paused["browser" + suffix + "_inactive"] = True
+    return {"paths_ready": True, **counts, **paused, "unexpected_streams": unexpected,
             "muted_device": muted, "inactive_streams": inactive,
             "ambiguous": bool(unexpected or len(browsers) > 1 or max(counts.values()) > 1)}
 
@@ -172,10 +175,14 @@ def play(device, hz):
     sp.run(pacat(False, device), input=tone(hz, 0.6), check=True, timeout=4, stderr=sp.DEVNULL)
 
 
-def offline():
+def offline(report=None):
     with recording(OUT + ".monitor") as to_phone, recording(MIC) as to_browser:
         time.sleep(0.5)
+        if report:
+            report(stage="out")
         play(OUT, 600)
+        if report:
+            report(stage="in")
         play(IN, 1000)
         time.sleep(0.3)
     peaks = [level(to_phone, 600), level(to_browser, 1000)]
