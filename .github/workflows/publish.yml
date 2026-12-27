@@ -1,0 +1,67 @@
+name: Publish tested image
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: Successful Phone workflow run from the exact source tree on main
+        type: string
+        required: true
+permissions:
+  contents: read
+  actions: read
+  packages: write
+concurrency:
+  group: phone-publish-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify the tested tree and source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.run }}
+        run: |
+          set -euo pipefail
+          [[ "$RUN" =~ ^[0-9]+$ ]]
+          info=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN")
+          jq -e --arg repo "$GITHUB_REPOSITORY" '
+             .path == ".github/workflows/phone.yml" and .head_repository.full_name == $repo
+             and .conclusion == "success" and (.event == "pull_request" or .event == "workflow_dispatch")
+          ' <<< "$info"
+          sha=$(jq -r .head_sha <<< "$info")
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha" --jq .commit.tree.sha)" = "$(git rev-parse HEAD^{tree})"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.run }}
+          pattern: phone-*
+          path: ${{ runner.temp }}/images
+      - name: Publish both tested images as one version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="ghcr.io/byte5ai/palaia-phone:$(cat VERSION)"
+          test "$tag" = "$(jq -r .source.value catalog-entry.json)"
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          if docker buildx imagetools inspect "$tag" >/dev/null 2>&1; then
+            echo "That version already exists."
+            exit 1
+          fi
+          for arch in amd64 arm64; do
+            docker load -i "$RUNNER_TEMP/images/phone-$arch/phone.tar.gz"
+            test "$(docker inspect --format '{{.Architecture}}' palaia-phone:check)" = "$arch"
+            docker tag palaia-phone:check "$tag-$arch"
+            docker push "$tag-$arch"
+          done
+          docker buildx imagetools create -t "$tag" "$tag-amd64" "$tag-arm64"
+          docker buildx imagetools inspect "$tag"

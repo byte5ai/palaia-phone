@@ -1,4 +1,4 @@
-# palaia Phone
+# palaia Phone (Beta)
 
 Phone is an experimental [palaia](https://github.com/byte5ai/palaia) add-on for
 testing a voice session and a local SIP phone in one Linux container. The
@@ -8,18 +8,17 @@ without a transcription service or a second agent.
 **Scope** — The screen opens a regular browser. Two synthetic tests check the
 audio paths and an internal SIP peer with the browser closed. This build has
 no external dialer, sipgate credentials, or public telephone connectivity.
-It is not a released marketplace entry.
+Native Voice support and conversation latency need an interactive test.
 
 ## Operator guide
 
-1. Build the image with the source in this repository. For a manual container
-   entry, use [manifest.json](manifest.json) with the image reference replaced
-   by the registry build available to the hub. The experimental tag is a
-   development placeholder. Review the resolved digest in palaia.
-2. Open Phone's screen from the signed-in dashboard. Use Chromium with its
-   sandbox intact. If the runtime blocks Chromium, the screen also offers
-   Firefox ESR for a separate compatibility test. A browser failure is not a
-   successful Voice test.
+1. Install **Phone (Beta)** from the official catalog when listed. The
+   signed entry describes the ports and network access. Review the
+   resolved image digest before installation.
+2. Open Phone's screen from the signed-in dashboard. Start Firefox ESR.
+   Chromium is an additional compatibility check. It failed to open under
+   the default restrictions in the first Linux container test. Leave both
+   the browser sandbox and the container restrictions in place.
 3. Sign in normally, open the existing dot, and start Voice from that
    conversation. Grant the microphone only for that site. Use one tab.
    Check the dot's identity and context with a fictional assignment. Alt+Tab
@@ -33,7 +32,13 @@ It is not a released marketplace entry.
    leakage. The second runs two independent Baresip registrations and calls
    on loopback with two-way G.711 media and hangup. It starts only after
    the first check succeeds. A failure stops the sequence.
-5. For a fresh session stop and start the add-on. Removing it in palaia
+5. After the checks pass, reopen your dot in Voice. Once there is one
+   microphone and one playback stream, choose **10-second local call**.
+   The local peer sends a short tone followed by silence. It counts
+   returning packets above a signal threshold. Ask the dot by typing to
+   speak during the test. The count cannot identify speech. **Stop call**
+   ends this test early. No other party is connected.
+6. For a fresh session stop and start the add-on. Removing it in palaia
    tears down the container. Profiles, module IDs and test samples are
    ephemeral. Closing the dashboard alone leaves the session running.
 

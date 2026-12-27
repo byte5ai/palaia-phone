@@ -1,4 +1,6 @@
 FROM debian:trixie-slim
+LABEL org.opencontainers.image.source="https://github.com/byte5ai/palaia-phone"
+LABEL org.opencontainers.image.licenses="MIT"
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
     python3-venv python3-tk ca-certificates dbus-daemon \

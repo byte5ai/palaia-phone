@@ -8,7 +8,7 @@ import threading
 import time
 from pathlib import Path
 
-from phone.audio import MIC, OUT, endpoint, level, play, recording
+from phone.audio import MIC, OUT, RUNTIME, endpoint, level, play, recording, status
 
 LOOPBACK = "127.0.0.1"
 CONFIG = """sip_listen 127.0.0.1:5068
@@ -108,7 +108,46 @@ def media(sock, port):
     return peaks
 
 
-def call(directory, sip, rtp, diagnostics):
+def voice_ready(state):
+    return (state["paths_ready"] and not state["ambiguous"]
+            and state["browser_microphone"] == state["browser_playback"] == 1)
+
+
+def live_media(sock, port):
+    """Send a short cue and silence. Count active RTP frames without retaining speech."""
+    active = packets = 0
+    sock.setblocking(False)
+    start = time.monotonic()
+    stop = RUNTIME / "stop"
+    next_check = start
+    for seq in range(500):
+        if stop.exists():
+            return "Stopped"
+        if time.monotonic() >= next_check:
+            next_check += 0.5
+            state = status()
+            if not voice_ready(state):
+                raise RuntimeError("voice streams changed")
+            if seq > 50 and not (state["sip_microphone"] == state["sip_playback"] == 1):
+                raise RuntimeError("SIP streams missing")
+        payload = PAYLOAD if 20 <= seq < 30 else b"\xff" * 160
+        sock.sendto(struct.pack("!BBHII", 128, 0, seq, seq * 160, 1234) + payload,
+                    (LOOPBACK, port))
+        time.sleep(max(0, start + (seq + 1) * 0.02 - time.monotonic()))
+        for _ in range(10):
+            try:
+                data, peer = sock.recvfrom(2048)
+            except BlockingIOError:
+                break
+            if peer[0] == LOOPBACK and len(data) > 12 and data[1] & 127 == 0:
+                packets += 1
+                active += any((sample & 127) < 80 for sample in data[12:])
+    if not packets:
+        raise RuntimeError("no returning RTP packets")
+    return f"Local call ended. Signal in {active} of {packets} packets. Speech not verified."
+
+
+def call(directory, sip, rtp, diagnostics, live=False):
     output = None if diagnostics else sp.DEVNULL
     with sp.Popen(["baresip", "-4", "-f", directory, "-t", "18"], env=endpoint(False),
                   stdin=sp.DEVNULL, stdout=output, stderr=output) as client:
@@ -122,7 +161,7 @@ def call(directory, sip, rtp, diagnostics):
             exchange(sip, peer, "ACK", target, tag=tag)
             try:
                 port = int(re.search(r"m=audio (\d+)", reply)[1])
-                return media(rtp, port)
+                return live_media(rtp, port) if live else media(rtp, port)
             finally:
                 exchange(sip, peer, "BYE", target, tag=tag)
         finally:
@@ -133,11 +172,11 @@ def call(directory, sip, rtp, diagnostics):
                 client.kill()
 
 
-def check(diagnostics=False):
+def check(diagnostics=False, live=False):
     results = []
     with tempfile.TemporaryDirectory() as folder:
         Path(folder, "config").write_text(CONFIG)
-        for _ in range(2):
+        for _ in range(1 if live else 2):
             with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sip, \
                     socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as rtp:
                 sip.bind((LOOPBACK, 0))
@@ -146,5 +185,7 @@ def check(diagnostics=False):
                 Path(folder, "accounts").write_text(
                     f"<sip:phone@{LOOPBACK}:{sip.getsockname()[1]};transport=udp>"
                     ";regint=120;answermode=auto;audio_codecs=PCMU/8000/1\n")
-                results.append(call(folder, sip, rtp, diagnostics))
+                results.append(call(folder, sip, rtp, diagnostics, live))
+    if live:
+        return results[0]
     return f"Two registrations, calls and hangups. PCM peaks {results}"

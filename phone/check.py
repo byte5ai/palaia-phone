@@ -1,4 +1,4 @@
-"""Operator-only checks. Never open a recording stream alongside a browser."""
+"""Operator-only checks. The offline recorder never runs alongside a browser."""
 import fcntl
 import sys
 import traceback
@@ -15,6 +15,11 @@ def idle():
 def check():
     with (audio.RUNTIME / "test.lock").open("w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if "--live" in sys.argv:
+            if not local_sip.voice_ready(audio.status()):
+                raise RuntimeError("expected one browser playback and microphone")
+            print(local_sip.check(live=True))
+            return
         for name in Path("/proc").glob("[0-9]*/comm"):
             try:
                 if name.read_text().strip() in {"chromium", "chrome", "firefox", "firefox-esr"}:
