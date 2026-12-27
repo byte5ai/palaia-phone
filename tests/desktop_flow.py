@@ -5,7 +5,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from phone import controller, desktop
+from phone import controller, screen
 
 state = dict(paths_ready=True, ambiguous=False, muted_device=False, inactive_streams=0,
              browser_playback=0, browser_microphone=0, unexpected_streams=0)
@@ -68,10 +68,13 @@ with tempfile.TemporaryDirectory() as runtime, \
         patch.object(controller.audio, "offline", side_effect=offline), \
         patch.object(controller.local_sip, "check", side_effect=probe), \
         patch.object(controller.sp, "Popen", return_value=child) as launch:
-    root = desktop.tk.Tk()
+    phone = controller.Controller()
+    dashboard = screen.Dashboard(phone)
+    dashboard.viewers = 1
+    dashboard.sync_legacy()
+    app = dashboard.legacy
+    root = app.window
     try:
-        phone = controller.Controller()
-        app = desktop.Desktop(root, phone)
         wait("first")
         app.action("firefox")
         launch.assert_not_called()
@@ -92,6 +95,17 @@ with tempfile.TemporaryDirectory() as runtime, \
         press("firefox")
         assert launch.call_args.args[0][0] == "firefox-esr"
         assert not root.winfo_ismapped()
+        dashboard.viewers = 0
+        dashboard.sync_legacy()
+        assert dashboard.legacy is None
+        dashboard.viewers = 1
+        dashboard.sync_legacy()
+        app = dashboard.legacy
+        root = app.window
+        root.update()
+        assert app.in_chat and not root.winfo_ismapped()
+        assert app.panel.dark and app.panel.expanded
+        assert launch.call_count == 1
         press("return")
         wait("voice")
         state.update(browser_playback=1, browser_microphone=1)
