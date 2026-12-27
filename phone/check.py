@@ -13,7 +13,7 @@ def idle():
 
 
 def check(*, live=False, diagnostics=False, report=None, cancel=None):
-    """Run the same checks from the desktop and CLI, with optional progress events."""
+    """Run the same checks from the dashboard and CLI, with optional progress events."""
     with (audio.RUNTIME / "test.lock").open("w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         if live:

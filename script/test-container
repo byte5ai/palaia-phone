@@ -20,7 +20,8 @@ done
 docker exec "$container" python -m phone.health
 docker exec "$container" python -m phone.audio
 docker exec -i "$container" python - < tests/desktop_flow.py
-docker exec -i "$container" python - < tests/browser.py
+docker exec -i "$container" python - < tests/dashboard_flow.py
+cat web/phone.js tests/web_flow.js | docker exec -i "$container" python -c "$(cat tests/browser.py)"
 docker exec "$container" python -m phone.check --ci
 docker exec -i "$container" python - < tests/live_meter.py
 docker exec "$container" python -m phone.health

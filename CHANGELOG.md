@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.0.1-beta.3
+
+- Move browser ownership, audio checks, metering and call cancellation into a
+  background controller that stays alive across dashboard disconnects.
+- Add a native web panel for compatible dashboards. It only opens the remote
+  browser view on request. Existing dashboards retain the previous controls
+  on demand until the panel is integrated into the hub.
+- Share one session across views and reject stale commands. Keep MCP read-only.
+
 ## 0.0.1-beta.2
 
 - Guide operators through audio checks, sign-in, Voice and a local test call
