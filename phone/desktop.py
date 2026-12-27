@@ -1,0 +1,87 @@
+"""Local controls for a single, visible voice session."""
+import subprocess as sp
+import sys
+import tkinter as tk
+from tkinter import ttk
+
+from phone.audio import endpoint, status
+
+
+def main():
+    window = tk.Tk()
+    window.title("Phone · Audio lab")
+    window.geometry("675x340+280+180")
+    window.resizable(False, False)
+    panel = ttk.Frame(window, padding=22)
+    panel.pack(fill="both", expand=True)
+    ttk.Label(panel, text="Phone   /   Audio lab", font=("Sans", 18, "bold")).pack(anchor="w")
+    ttk.Label(panel, text="Open one voice chat. Close the browser before running the local checks.").pack(
+        anchor="w", pady=10)
+    controls = ttk.Frame(panel)
+    controls.pack(anchor="w", pady=5)
+    routes = ttk.Label(panel, font=("Sans", 11))
+    routes.pack(anchor="w", pady=12)
+    result = ttk.Label(panel, wraplength=620)
+    result.pack(anchor="w")
+    ttk.Label(panel, text="Local test only     •     No public calls     •     No audio saved",
+              foreground="#455b70").pack(anchor="w", side="bottom")
+
+    child = None
+    testing = False
+    buttons = []
+
+    def launch(action):
+        nonlocal child, testing
+        if child is not None:
+            return
+        env = endpoint(True)
+        testing = action == "test"
+        if testing:
+            cmd = [sys.executable, "-m", "phone.check"]
+            result.configure(text="Testing both directions, then two local SIP sessions…")
+        else:
+            cmd = ([action, "--no-first-run", "--user-data-dir=/tmp/phone-chromium"]
+                   if action == "chromium" else [action, "--no-remote", "--profile", "/tmp/phone-firefox"])
+            cmd.append("https://chatgpt.com/")
+            result.configure(text="Use the normal sign-in and microphone prompt. Alt+Tab returns here.")
+        child = sp.Popen(cmd, env=env, stdin=sp.DEVNULL, stderr=sp.DEVNULL,
+                         stdout=sp.PIPE if testing else sp.DEVNULL)
+        for button in buttons:
+            button.configure(state="disabled")
+
+    for label, action in [("Open Chromium", "chromium"), ("Open Firefox ESR", "firefox-esr"),
+                          ("Run audio + SIP checks", "test")]:
+        button = ttk.Button(controls, text=label, command=lambda a=action: launch(a))
+        button.pack(side="left", padx=(0, 8))
+        buttons.append(button)
+
+    def update():
+        nonlocal child
+        state = status()
+        text = "Audio paths unavailable"
+        if state["paths_ready"]:
+            text = (f"Browser playback  {state['browser_playback']}    •    "
+                    f"Microphone  {state['browser_microphone']}    •    "
+                    f"Other streams  {state['unexpected_streams']}")
+            if state["ambiguous"] and not testing:
+                text += "\nCheck audio devices and close other tabs."
+        routes.configure(text=text)
+        if child is not None and child.poll() is not None:
+            if testing:
+                result.configure(text=child.stdout.read().decode() or "Local check failed")
+            elif child.returncode:
+                result.configure(text="Browser stopped. Verify sandbox support. No browser flags changed.")
+            else:
+                result.configure(text="Browser closed.")
+            child = None
+            for button in buttons:
+                button.configure(state="normal")
+        window.after(1000, update)
+
+    window.protocol("WM_DELETE_WINDOW", window.iconify)
+    update()
+    window.mainloop()
+
+
+if __name__ == "__main__":
+    main()
