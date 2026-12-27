@@ -19,6 +19,7 @@ for _ in {1..40}; do
 done
 docker exec "$container" python -m phone.health
 docker exec "$container" python -m phone.audio
+docker exec -i "$container" python - < tests/desktop_flow.py
 docker exec -i "$container" python - < tests/browser.py
 docker exec "$container" python -m phone.check --ci
 docker exec -i "$container" python - < tests/live_meter.py

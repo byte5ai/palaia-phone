@@ -15,29 +15,32 @@ Native Voice support and conversation latency need an interactive test.
 1. Install **Phone (Beta)** from the official catalog when listed. The
    signed entry describes the ports and network access. Review the
    resolved image digest before installation.
-2. Open Phone's screen from the signed-in dashboard. Start Firefox ESR.
+2. Open Phone's screen from the signed-in dashboard. Choose **Run audio + SIP checks**.
+   The first check sends 600 Hz towards the phone and 1 kHz towards the
+   browser. It requires both tones on the intended paths and checks for
+   leakage. The second runs two independent Baresip registrations and calls
+   on loopback with two-way G.711 media and hangup. It starts only after
+   the first check succeeds. If a check fails, correct the problem and retry
+   before opening the browser.
+3. After the checks pass, start Firefox ESR.
    Chromium is an additional compatibility check. It failed to open under
    the default restrictions in the first Linux container test. Leave both
    the browser sandbox and the container restrictions in place.
-3. Sign in normally, open the existing dot, and start Voice from that
+4. Sign in normally, open the existing dot, and start Voice from that
    conversation. Grant the microphone only for that site. Use one tab.
    Check the dot's identity and context with a fictional assignment. Alt+Tab
    returns to the panel. Look for one playback and one microphone stream,
    with no unexpected streams. A stream count alone cannot confirm the
    speaker, speech quality or retention of context. The screen carries
    pixels and input, no client microphone or speaker.
-4. End Voice and close the browser. Choose **Run audio + SIP checks**.
-   The first check sends 600 Hz towards the phone and 1 kHz towards the
-   browser. It requires both tones on the intended paths and checks for
-   leakage. The second runs two independent Baresip registrations and calls
-   on loopback with two-way G.711 media and hangup. It starts only after
-   the first check succeeds. A failure stops the sequence.
-5. After the checks pass, reopen your dot in Voice. Once there is one
-   microphone and one playback stream, choose **10-second local call**.
+5. With one active microphone and one active playback stream, choose
+   **10-second local call**. Use **Back to browser** to return to the chat.
    The local peer sends a short tone followed by silence. It counts
    returning packets above a signal threshold. Ask the dot by typing to
    speak during the test. The count cannot identify speech. **Stop call**
-   ends this test early. No other party is connected.
+   ends this test early. Muted or paused streams block the test. A gap
+   of one second, fewer than 450 distinct packets out of the expected 500
+   or complete silence makes the result unusable. No other party is connected.
 6. For a fresh session stop and start the add-on. Removing it in palaia
    tears down the container. Profiles, module IDs and test samples are
    ephemeral. Closing the dashboard alone leaves the session running.

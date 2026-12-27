@@ -40,8 +40,8 @@ def wait_for(check, seconds=8):
 
 
 def graph():
-    sinks = {s["name"]: s["index"] for s in items("sinks")}
-    sources = {s["name"]: s["index"] for s in items("sources")}
+    sinks = {s["name"]: s for s in items("sinks")}
+    sources = {s["name"]: s for s in items("sources")}
     return sinks, sources
 
 
@@ -80,7 +80,11 @@ def snapshot():
     if not all(b in sinks and b + ".monitor" in sources for b in (OUT, IN)) or MIC not in sources:
         return {"paths_ready": False}
     counts = dict(browser_playback=0, browser_microphone=0, sip_playback=0, sip_microphone=0)
-    unexpected = 0
+    devices = [sinks[OUT], sinks[IN], sources[MIC],
+               sources[IN + ".monitor"], sources[OUT + ".monitor"]]
+    muted = any(device.get("mute") is not False for device in devices)
+    unexpected = inactive = 0
+    browsers = set()
     for kind, field, browser, sip in (
         ("sink-inputs", "sink", sinks[OUT], sinks[IN]),
         ("source-outputs", "source", sources[MIC], sources[OUT + ".monitor"]),
@@ -90,17 +94,23 @@ def snapshot():
             binary = props.get("application.process.binary", "")
             device = stream[field]
             suffix = "_playback" if field == "sink" else "_microphone"
-            if binary in {"chromium", "chrome", "firefox", "firefox-esr"} and device == browser:
+            if binary in {"chromium", "chrome", "firefox", "firefox-esr"} and device == browser["index"]:
+                browsers.add(binary)
                 counts["browser" + suffix] += 1
-            elif binary == "baresip" and device == sip:
+            elif binary == "baresip" and device == sip["index"]:
                 counts["sip" + suffix] += 1
-            elif field == "source" and device == sources[IN + ".monitor"] and not binary:
+            elif field == "source" and device == sources[IN + ".monitor"]["index"] and not binary:
                 # The remap module's own capture stream.
                 continue
             else:
                 unexpected += 1
+                continue
+            # Keep inactive streams in the counts so duplicates still block the test.
+            if stream.get("mute") is not False or stream.get("corked") is not False:
+                inactive += 1
     return {"paths_ready": True, **counts, "unexpected_streams": unexpected,
-            "ambiguous": bool(unexpected or max(counts.values()) > 1)}
+            "muted_device": muted, "inactive_streams": inactive,
+            "ambiguous": bool(unexpected or len(browsers) > 1 or max(counts.values()) > 1)}
 
 
 def status():

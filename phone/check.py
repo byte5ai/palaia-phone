@@ -16,8 +16,8 @@ def check():
     with (audio.RUNTIME / "test.lock").open("w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         if "--live" in sys.argv:
-            if not local_sip.voice_ready(audio.status()):
-                raise RuntimeError("expected one browser playback and microphone")
+            if problem := local_sip.voice_problem(audio.status()):
+                raise RuntimeError(problem)
             print(local_sip.check(live=True))
             return
         for name in Path("/proc").glob("[0-9]*/comm"):
@@ -26,6 +26,8 @@ def check():
                     raise RuntimeError("close the browser first")
             except FileNotFoundError:
                 continue
+        if audio.status().get("muted_device"):
+            raise RuntimeError("Unmute the audio devices and retry the checks.")
         if not idle():
             raise RuntimeError("expected an idle graph, got " + str(audio.status()))
         print("Offline:", audio.offline(), flush=True)
