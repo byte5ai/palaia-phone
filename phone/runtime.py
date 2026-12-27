@@ -39,8 +39,7 @@ def main():
         wait_for(lambda: (RUNTIME / "screen").is_socket() and
                  sp.run(["xdpyinfo"], stdout=sp.DEVNULL, stderr=sp.DEVNULL).returncode == 0)
         services.append(start(stack, "openbox"))
-        for component in ("phone.desktop", "phone.screen"):
-            services.append(start(stack, sys.executable, "-m", component))
+        services.append(start(stack, sys.executable, "-m", "phone.screen"))
         services.append(start(stack, sys.executable, "server.py", "--http"))
         while True:
             for process in services:

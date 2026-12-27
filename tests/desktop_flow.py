@@ -5,7 +5,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from phone import desktop
+from phone import controller, desktop
 
 state = dict(paths_ready=True, ambiguous=False, muted_device=False, inactive_streams=0,
              browser_playback=0, browser_microphone=0, unexpected_streams=0)
@@ -37,39 +37,41 @@ def probe(*, live=False, report=None, cancel=None, **kwargs):
             time.sleep(0.01)
         raise TimeoutError
     if len(calls) == 2:
-        raise desktop.local_sip.ProbeError("drop", "interrupted")
+        raise controller.local_sip.ProbeError("drop", "interrupted")
     return "OK"
 
 
 def wait(scene):
     deadline = time.monotonic() + 5
     while time.monotonic() < deadline:
+        phone.tick()
+        app.render()
         root.update()
-        if app.scene == scene:
+        if phone.scene == scene:
             return
         time.sleep(0.01)
-    raise AssertionError((scene, app.scene))
+    raise AssertionError((scene, phone.scene))
 
 
 def press(action):
     root.update()
     visible = [b for b in [*app.panel.buttons.values(), app.return_button]
                if b.winfo_ismapped() and b.action == action]
-    assert len(visible) == 1, (action, app.scene)
+    assert len(visible) == 1, (action, phone.scene)
     visible[0].invoke()
     root.update()
 
 
 with tempfile.TemporaryDirectory() as runtime, \
-        patch.object(desktop.audio, "RUNTIME", Path(runtime)), \
-        patch.object(desktop.audio, "status", side_effect=lambda: state.copy()), \
-        patch.object(desktop.audio, "offline", side_effect=offline), \
-        patch.object(desktop.local_sip, "check", side_effect=probe), \
-        patch.object(desktop.sp, "Popen", return_value=child) as launch:
+        patch.object(controller.audio, "RUNTIME", Path(runtime)), \
+        patch.object(controller.audio, "status", side_effect=lambda: state.copy()), \
+        patch.object(controller.audio, "offline", side_effect=offline), \
+        patch.object(controller.local_sip, "check", side_effect=probe), \
+        patch.object(controller.sp, "Popen", return_value=child) as launch:
     root = desktop.tk.Tk()
     try:
-        app = desktop.Desktop(root)
-        app.tick()
+        phone = controller.Controller()
+        app = desktop.Desktop(root, phone)
         wait("first")
         app.action("firefox")
         launch.assert_not_called()
@@ -83,7 +85,7 @@ with tempfile.TemporaryDirectory() as runtime, \
         assert app.panel.dark and app.panel.expanded
         press("check")
         wait("failed")
-        assert not app.passed and not app.panel.buttons["chromium"].winfo_ismapped()
+        assert phone.actions() == ["check"] and not app.panel.buttons["chromium"].winfo_ismapped()
         press("check")
         wait("login")
         assert app.panel.buttons["chromium"].winfo_ismapped()
@@ -102,15 +104,15 @@ with tempfile.TemporaryDirectory() as runtime, \
         wait("ready")
         press("call")
         wait("live")
-        assert app.sent and app.active == 14 and app.levels[1][4] > 0
+        assert phone.sent and phone.active == 14 and phone.levels[1][4] > 0
         press("chat")
         press("return")
         press("stop")
         wait("stopped")
-        assert app.active == 0
+        assert phone.active == 0
         press("call")
         wait("drop")
-        assert not app.stop.is_set()
+        assert not phone.stop.is_set()
         press("retry")
         wait("ready")
         press("call")

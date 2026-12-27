@@ -1,8 +1,6 @@
 """German copy and actions for the operator's screen, independent of Tk."""
 from dataclasses import dataclass
 
-from phone.local_sip import voice_ready
-
 
 @dataclass(frozen=True)
 class Page:
@@ -84,16 +82,6 @@ PAGES = {
                        "Die lokale Verbindung ist fehlgeschlagen. Prüfe Voice und versuche es erneut.",
                        RETRY, CHAT, True),
 }
-
-
-def browser_page(state):
-    if not state["paths_ready"]:
-        return "devices"
-    if state["ambiguous"]:
-        return "extra"
-    if state["inactive_streams"] or state["muted_device"]:
-        return "mute"
-    return "ready" if voice_ready(state) else "voice"
 
 
 def routes(scene, state, sent, signal):

@@ -3,7 +3,7 @@
 # requires-python = ">=3.12"
 # dependencies = ["fastmcp==3.4.7", "websockets==16.1.1"]
 # ///
-"""Phone exposes diagnostics only. The operator owns the desktop."""
+"""Phone exposes diagnostics only. Only the dashboard initiates tests."""
 import sys
 
 from fastmcp import FastMCP
