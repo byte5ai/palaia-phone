@@ -8,6 +8,7 @@
   Distinguish silence, interruption, cancellation and successful signal detection.
 - Require successful audio and SIP checks before browser launch. Block muted,
   paused or ambiguous streams and reject interrupted or incomplete calls.
+  Require at least 100 ms of return signal and scope cancellation to one call.
 
 ## 0.0.1-beta.1
 

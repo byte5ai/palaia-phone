@@ -136,7 +136,7 @@ class Panel(tk.Canvas):
                 self.create_line(cx, cy-height, cx, cy+height, width=3, capstyle="round",
                                  fill=color, tags="reading")
             ok = direction in ("Aktiv", "Geprüft", "Gesendet", "Signal", "Empfangen")
-            bad = direction in ("Inaktiv", "Prüfen", "Stille", "Ausfall", "Lücken")
+            bad = direction in ("Inaktiv", "Prüfen", "Zu kurz", "Stille", "Ausfall", "Lücken")
             text(self, x+776, cy, ("✓  " if ok else "") + direction,
                  p["ok" if ok else "red" if bad else "secondary"], 14, True, "e", tags="reading")
         if scene == "live":
