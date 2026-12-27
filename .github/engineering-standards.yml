@@ -1,0 +1,9 @@
+# Engineering-Standards-Status dieses Repos.
+# Single source of truth, gilt host- und agent-übergreifend.
+# Schema: Skill repo-setup (Marker).
+
+status: applied          # applied | exempt
+tier: team               # team | solo — fehlt das Feld, gilt team (Details: Skill repo-setup, Tiers)
+decided_on: 2026-12-27
+reviewed_on: 2026-12-27
+reason: ""               # optional
