@@ -11,12 +11,16 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  phone:
-    name: phone
-    runs-on: ubuntu-24.04
+  image:
+    name: Image (${{ matrix.runner }})
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Unit tests
@@ -24,11 +28,20 @@ jobs:
       - name: Build and exercise the isolated image
         run: script/test-container
       - name: Save tested image
-        run: docker save palaia-phone:check | gzip -1 > "${RUNNER_TEMP}/phone-amd64.tar.gz"
+        run: docker save palaia-phone:check | gzip -1 > "${RUNNER_TEMP}/phone.tar.gz"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: phone-amd64
-          path: ${{ runner.temp }}/phone-amd64.tar.gz
+          name: phone-${{ matrix.runner == 'ubuntu-24.04-arm' && 'arm64' || 'amd64' }}
+          path: ${{ runner.temp }}/phone.tar.gz
           retention-days: 7
           compression-level: 0
           if-no-files-found: error
+  phone:
+    name: phone
+    needs: image
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require both architectures
+        run: test "${{ needs.image.result }}" = success

@@ -2,10 +2,25 @@ import json
 import unittest
 from unittest.mock import patch
 
-from phone import audio, check
+from phone import audio, check, local_sip
+from pathlib import Path
 
 
 class PhoneTests(unittest.TestCase):
+    def test_catalog_matches_the_tested_manifest(self):
+        manifest = json.loads(Path("manifest.json").read_text())
+        entry = json.loads(Path("catalog-entry.json").read_text())
+        self.assertEqual({key: entry[key] for key in manifest}, manifest)
+        self.assertEqual(entry["source"]["value"].split(":")[-1], Path("VERSION").read_text().strip())
+        self.assertEqual(entry["container"], {"port": 8000, "web_port": 6080, "path": "/mcp"})
+
+    def test_live_requires_exactly_one_browser_pair(self):
+        state = dict(paths_ready=True, ambiguous=False, browser_playback=1, browser_microphone=1)
+        self.assertTrue(local_sip.voice_ready(state))
+        for change in (dict(ambiguous=True), dict(browser_playback=2), dict(browser_microphone=0)):
+            self.assertFalse(local_sip.voice_ready(state | change))
+        self.assertFalse(local_sip.voice_ready({"paths_ready": False}))
+
     def test_isolation_detects_crossed_or_leaking_signals(self):
         with patch.object(audio, "recording") as recorder, patch.object(audio, "play"), \
                 patch.object(audio.time, "sleep"):
