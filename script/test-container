@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+image=palaia-phone:check
+docker build --tag "$image" .
+container=$(docker run --detach --init --read-only --network none \
+  --cap-drop ALL --security-opt no-new-privileges --memory 1g --memory-swap 1g \
+  --pids-limit 512 --tmpfs /tmp:rw,nosuid,nodev,size=512m --shm-size 256m "$image")
+cleanup() {
+  docker logs "$container"
+  docker stop --time 10 "$container" >/dev/null
+  docker container rm "$container" >/dev/null
+}
+trap cleanup EXIT
+for _ in {1..40}; do
+  if docker exec "$container" python -m phone.health 2>/dev/null; then break; fi
+  if [[ $(docker inspect -f '{{.State.Running}}' "$container") != true ]]; then exit 1; fi
+  sleep 1
+done
+docker exec "$container" python -m phone.health
+docker exec "$container" python -m phone.audio
+docker exec "$container" python -m phone.check --ci
+docker exec "$container" python -m phone.health
+docker exec "$container" dpkg-query -W pipewire pipewire-pulse wireplumber pulseaudio-utils \
+  baresip-core libasound2-plugins tigervnc-standalone-server chromium firefox-esr

@@ -1,26 +1,73 @@
-# palaia add-on: Phone
+# palaia Phone
 
-> [!WARNING]
-> **Experimental, nothing to install yet.** This repository starts empty.
-> There is no image, no release and no entry in palaia's add-on list.
+Phone is an experimental [palaia](https://github.com/byte5ai/palaia) add-on for
+testing a voice session and a local SIP phone in one Linux container. The
+existing ChatGPT dot handles the conversation. Phone moves audio directly,
+without a transcription service or a second agent.
 
-An add-on for [palaia](https://github.com/byte5ai/palaia) that is meant to let
-AI assistants make phone calls through [sipgate](https://www.sipgate.de/). The
-first target is ChatGPT's dots; the add-on's tools will be available to every
-AI app connected to palaia.
+**Scope** — The screen opens a regular browser. Two synthetic tests check the
+audio paths and an internal SIP peer with the browser closed. This build has
+no external dialer, sipgate credentials, or public telephone connectivity.
+It is not a released marketplace entry.
 
-## What is known so far
+## Operator guide
 
-- **sipgate flow** connects phone calls to an AI agent and takes care of
-  telephony, speech recognition and speech output
-  ([documentation](https://flow.sipgate.io/)). It is one candidate for the
-  connection; nothing is decided.
-- **Outgoing AI calls need approval by sipgate.** They are switched on only on
-  request and after a review by sipgate's support
-  ([outbound calls](https://flow.sipgate.io/api/guides/outbound-calls.html)).
+1. Build the image with the source in this repository. For a manual container
+   entry, use [manifest.json](manifest.json) with the image reference replaced
+   by the registry build available to the hub. The experimental tag is a
+   development placeholder. Review the resolved digest in palaia.
+2. Open Phone's screen from the signed-in dashboard. Use Chromium with its
+   sandbox intact. If the runtime blocks Chromium, the screen also offers
+   Firefox ESR for a separate compatibility test. A browser failure is not a
+   successful Voice test.
+3. Sign in normally, open the existing dot, and start Voice from that
+   conversation. Grant the microphone only for that site. Use one tab.
+   Check the dot's identity and context with a fictional assignment. Alt+Tab
+   returns to the panel. Look for one playback and one microphone stream,
+   with no unexpected streams. A stream count alone cannot confirm the
+   speaker, speech quality or retention of context. The screen carries
+   pixels and input, no client microphone or speaker.
+4. End Voice and close the browser. Choose **Run audio + SIP checks**.
+   The first check sends 600 Hz towards the phone and 1 kHz towards the
+   browser. It requires both tones on the intended paths and checks for
+   leakage. The second runs two independent Baresip registrations and calls
+   on loopback with two-way G.711 media and hangup. It starts only after
+   the first check succeeds. A failure stops the sequence.
+5. For a fresh session stop and start the add-on. Removing it in palaia
+   tears down the container. Profiles, module IDs and test samples are
+   ephemeral. Closing the dashboard alone leaves the session running.
 
-This project is not affiliated with sipgate or OpenAI.
+| Client | Playback | Microphone |
+| --- | --- | --- |
+| Browser | `bob_to_phone` | `phone_microphone` from `phone_to_bob.monitor` |
+| SIP | `phone_to_bob` | `bob_to_phone.monitor` |
 
-## Contributing
+Both buses use mono at 48 kHz. The add-on creates them in its own PipeWire
+session. It does not mount host devices, publish host ports or change host
+defaults. Network access is for the browser. Use palaia's isolated network
+and authenticated screen relay only. Never publish either container port.
+The add-on does not persist audio, transcripts or browser sessions. Service
+providers have their own data policies.
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Licensed under the [MIT License](LICENSE).
+## Diagnostics and development
+
+The only MCP tool is the read-only `get_audio_health`. It reports path
+availability, counts and ambiguity. It cannot navigate, sign in or start a
+call. The supervisor uses HTTP at `/mcp` and the dashboard uses the VNC
+WebSocket at `/websockify`. The same server supports the palaia SDK's stdio
+test. Run the following in a development environment with the SDK installed.
+
+```sh
+palaia-addon validate .
+palaia-addon test .
+python3 -B -m unittest discover -s tests -v
+script/test-container
+```
+
+The container check builds the image, tests it offline with a read-only
+root and no capabilities, prints package versions and removes the test
+container. It never signs in. It cannot establish native Voice support,
+provider compatibility or real conversation latency.
+
+[Contributing](CONTRIBUTING.md) · [MIT License](LICENSE).
+This project is not affiliated with OpenAI or sipgate.

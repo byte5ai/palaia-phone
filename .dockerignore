@@ -1,0 +1,7 @@
+**
+!Dockerfile
+!manifest.json
+!server.py
+!phone/
+!phone/*.py
+!requirements.txt
