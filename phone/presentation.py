@@ -27,6 +27,9 @@ PAGES = {
                      "Wir prüfen beide Richtungen und bauen zwei lokale Verbindungen auf."),
     "sip": Page(0, "Audiowege geprüft",
                 "Die Testtöne kamen getrennt an. Wir prüfen jetzt zwei lokale Telefonverbindungen."),
+    "muted_device": Page(0, "Audiogerät stummgeschaltet",
+                         "Hebe die Stummschaltung auf. Falls das Gerät stumm bleibt, "
+                         "starte das Add-on neu und wiederhole den Audiotest.", CHECK, error=True),
     "failed": Page(0, "Audiotest fehlgeschlagen",
                    "Schließe alle Browserfenster und prüfe, ob die Audiogeräte aktiv sind. "
                    "Versuche den Test dann erneut.", CHECK, error=True),
@@ -68,6 +71,9 @@ PAGES = {
     "silent": Page(3, "Kein Antwortsignal",
                    "Die Verbindung war stabil, aber es war still. Bitte deinen Dot per Text "
                    "um eine Antwort während des nächsten Tests.", RETRY, CHAT, True),
+    "brief": Page(3, "Antwortsignal zu kurz",
+                  "Weniger als 100 Millisekunden Signal reichen für den Test nicht aus. "
+                  "Bitte deinen Dot, während des Tests zu sprechen.", RETRY, CHAT, True),
     "drop": Page(3, "Rückkanal unterbrochen",
                  "Wir haben den Test beendet. Prüfe, ob Voice noch verbunden ist.",
                  ("Verbindung prüfen", "retry"), CHAT, True),
@@ -105,8 +111,9 @@ def routes(scene, state, sent, signal):
                 return "Prüfen"
             return "Aktiv" if state.get(device) == 1 else "Wartet"
         return label("browser_microphone"), label("browser_playback")
-    if scene in ("drop", "loss", "silent", "done", "live", "stopping"):
-        answer = {"drop": "Ausfall", "loss": "Lücken", "silent": "Stille", "done": "Empfangen"}
+    if scene in ("drop", "loss", "silent", "brief", "done", "live", "stopping"):
+        answer = {"drop": "Ausfall", "loss": "Lücken", "silent": "Stille",
+                  "brief": "Zu kurz", "done": "Empfangen"}
         return ("Gesendet" if sent else "Wartet",
                 answer.get(scene, "Signal" if signal else "Wartet"))
     return "Wartet", "Wartet"

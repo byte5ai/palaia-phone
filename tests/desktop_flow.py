@@ -24,7 +24,7 @@ def offline(report):
     return "OK"
 
 
-def probe(*, live=False, report=None, **kwargs):
+def probe(*, live=False, report=None, cancel=None, **kwargs):
     if not live:
         return "OK"
     calls.append(True)
@@ -32,7 +32,7 @@ def probe(*, live=False, report=None, **kwargs):
     report(point=4, sent=96, peak=73, packets=23, active=14)
     if len(calls) == 1:
         for _ in range(500):
-            if app.stop.exists():
+            if cancel.is_set():
                 return "Stopped"
             time.sleep(0.01)
         raise TimeoutError
@@ -73,6 +73,11 @@ with tempfile.TemporaryDirectory() as runtime, \
         wait("first")
         app.action("firefox")
         launch.assert_not_called()
+        state.update(muted_device=True)
+        press("check")
+        wait("muted_device")
+        assert not attempts
+        state.update(muted_device=False)
         press("theme")
         press("details")
         assert app.panel.dark and app.panel.expanded
@@ -105,7 +110,7 @@ with tempfile.TemporaryDirectory() as runtime, \
         assert app.active == 0
         press("call")
         wait("drop")
-        assert not app.stop.exists()
+        assert not app.stop.is_set()
         press("retry")
         wait("ready")
         press("call")

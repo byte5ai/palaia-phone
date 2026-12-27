@@ -43,7 +43,7 @@ Native Voice support and conversation latency need an interactive test.
    speak during the test. The count cannot identify speech. **Anruf stoppen**
    ends this test early. Muted or paused streams block the test. A gap
    of one second, fewer than 450 distinct packets out of the expected 500
-   or complete silence makes the result unusable. No other party is connected.
+   or less than 100 ms of total signal makes the result unusable. No other party is connected.
 6. For a fresh session stop and start the add-on. Removing it in palaia
    tears down the container. Profiles, module IDs and test samples are
    ephemeral. Closing the dashboard alone leaves the session running.

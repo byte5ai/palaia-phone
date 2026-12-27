@@ -36,7 +36,7 @@ class Desktop:
         self.next_poll = 0
         self.reset_meter()
         window.update_idletasks()
-        self.stop = audio.RUNTIME / "stop"
+        self.stop = threading.Event()
 
     def reset_meter(self):
         self.levels = [[0] * local_sip.METER_POINTS for _ in range(2)]
@@ -64,10 +64,10 @@ class Desktop:
 
     def run_check(self, live):
         try:
-            result = check.check(live=live, report=self.report)
+            result = check.check(live=live, report=self.report, cancel=self.stop)
             outcome = "stopped" if result == "Stopped" else "done" if live else "login"
         except local_sip.ProbeError as exc:
-            outcome = exc.reason if live else "failed"
+            outcome = exc.reason if live else ("muted_device" if exc.reason == "mute" else "failed")
             if outcome == "voice":
                 self.report(state=audio.status())
         except Exception:
@@ -76,7 +76,7 @@ class Desktop:
         self.report(outcome=outcome)
 
     def start(self, live):
-        self.stop.unlink(missing_ok=True)
+        self.stop.clear()
         self.reset_meter()
         self.running = True
         if not live:
@@ -92,7 +92,7 @@ class Desktop:
         elif key == "chat":
             self.show_chat()
         elif key == "stop" and self.running:
-            self.stop.touch()
+            self.stop.set()
             self.scene = "stopping"
         elif not self.running:
             if key == "check" and self.browser is None:
@@ -170,7 +170,7 @@ class Desktop:
         if self.browser is not None:
             if self.browser.poll() is not None:
                 if self.running:
-                    self.stop.touch()
+                    self.stop.set()
                 else:
                     self.scene = "browser_failed" if self.browser.returncode else "login"
                     self.browser = None
@@ -196,7 +196,7 @@ class Desktop:
             if getattr(self.return_button, "label", None) != label:
                 self.return_button.show(self.panel.p, 0, 0, 184, label, "return", primary=True)
             return
-        current = routes(scene, self.state, self.sent, self.active)
+        current = routes(scene, self.state, self.sent, self.active >= local_sip.MIN_ACTIVE_FRAMES)
         if scene in ("out", "in"):
             current = ("Testton", "Wartet") if scene == "in" else ("Wartet", "Testton")
             scene = "checking"
