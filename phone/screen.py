@@ -16,6 +16,8 @@ class Dashboard:
         self.phone = phone
         self.controls = self.viewers = 0
         self.legacy = None
+        self.dark = self.details = False
+        self.chat_browser = None
 
     def sync_legacy(self):
         # Only old dashboards need the Tk view. Never draw it over the native
@@ -24,8 +26,15 @@ class Dashboard:
             if self.legacy is None:
                 import tkinter as tk
                 from phone.desktop import Desktop
-                self.legacy = Desktop(tk.Tk(), self.phone)
+                self.legacy = Desktop(tk.Tk(), self.phone, dark=self.dark, expanded=self.details)
+                if self.chat_browser is not None and self.chat_browser is self.phone.browser:
+                    self.legacy.show_chat()
+                self.legacy.render()
         elif self.legacy is not None:
+            # Keep presentation choices only for this container lifetime.
+            self.dark = self.legacy.panel.dark
+            self.details = self.legacy.panel.expanded
+            self.chat_browser = self.phone.browser if self.legacy.in_chat else None
             self.legacy.window.destroy()
             self.legacy = None
 

@@ -10,7 +10,7 @@ from phone.presentation import routes
 class Desktop:
     """Compatibility view for hubs with only a VNC client."""
 
-    def __init__(self, window, phone):
+    def __init__(self, window, phone, *, dark=False, expanded=False):
         self.phone = phone
         self.window = window
         window.title("Telefon · Beta")
@@ -18,6 +18,8 @@ class Desktop:
         window.attributes("-fullscreen", True)
         window.protocol("WM_DELETE_WINDOW", self.show_phone)
         self.panel = Panel(window, self.action)
+        self.panel.dark = dark
+        self.panel.expanded = expanded
         # Keep a way back inside the remote desktop, including on touch devices.
         self.overlay = tk.Toplevel(window)
         self.overlay.withdraw()
