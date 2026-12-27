@@ -1,0 +1,7 @@
+# Agent instructions stay local (rules go to CONTRIBUTING.md).
+AGENTS.md
+CLAUDE.md
+
+# Secrets never belong in the repository.
+.env
+.env.*
