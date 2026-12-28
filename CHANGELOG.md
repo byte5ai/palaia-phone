@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Remove the Tk panel and its runtime dependency. Phone requires native web
+  controls. The remote viewer is available only for an active ChatGPT browser.
+
 ## 0.0.1-beta.3
 
 - Move browser ownership, audio checks, metering and call cancellation into a

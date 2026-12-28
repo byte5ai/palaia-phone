@@ -1,10 +1,14 @@
 """One session shared by the dashboard and the audio worker."""
 import json
+import tempfile
 import time
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from phone import controller, local_sip
+
+run_check = controller.check.check
 
 READY = dict(paths_ready=True, ambiguous=False, muted_device=False, inactive_streams=0,
              browser_playback=1, browser_microphone=1, unexpected_streams=0)
@@ -46,6 +50,33 @@ class ControllerTests(unittest.TestCase):
         self.wait("muted_device")
         self.assertEqual(self.phone.actions(), ["check"])
         self.assertNotIn("internal details", json.dumps(self.phone.view()))
+
+    def test_muting_between_display_and_click_blocks_sip(self):
+        self.ready()
+        self.status.return_value = READY | {"inactive_streams": 1}
+        self.check.side_effect = run_check
+        with tempfile.TemporaryDirectory() as runtime, \
+                patch.object(controller.audio, "RUNTIME", Path(runtime)), \
+                patch.object(local_sip, "check") as sip:
+            self.press("call")
+            self.wait("mute")
+            sip.assert_not_called()
+        self.assertNotIn("call", self.phone.actions())
+
+    def test_retry_after_preflight_failure_and_dropped_call(self):
+        self.check.side_effect = [RuntimeError(), "OK", local_sip.ProbeError("drop", "gap"), "OK"]
+        self.press("check")
+        self.wait("failed")
+        self.assertEqual(self.phone.actions(), ["check"])
+        self.ready()
+        self.press("call")
+        self.wait("drop")
+        self.assertEqual(self.phone.actions(), ["retry"])
+        self.press("retry")
+        self.wait("ready")
+        self.press("call")
+        self.wait("done")
+        self.launch.assert_called_once()
 
     def test_stale_and_duplicate_commands_cannot_start_a_second_test(self):
         self.ready()

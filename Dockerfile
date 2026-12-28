@@ -3,7 +3,7 @@ LABEL org.opencontainers.image.source="https://github.com/byte5ai/palaia-phone"
 LABEL org.opencontainers.image.licenses="MIT"
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    python3-venv python3-tk ca-certificates dbus-daemon \
+    python3-venv ca-certificates dbus-daemon \
     pipewire pipewire-pulse wireplumber pulseaudio-utils \
     baresip-core libasound2-plugins tigervnc-standalone-server \
     x11-utils x11-xkb-utils openbox fonts-dejavu-core chromium firefox-esr \
