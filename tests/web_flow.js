@@ -34,6 +34,7 @@ async function exercisePanel() {
   emit({scene:"voice",revision:4,browser:true,actions:[],routes:["waiting","waiting"]})
   await Promise.resolve()
   assert(instances.length===1&&!$("chat").hidden,"browser not visible")
+  assert(sockets[1].sent[0]==="palaia.phone/browser/v1","browser needs an explicit request")
   $("hide").click()
   assert(instances[0].off && $("chat").hidden && channel().readyState===1,"control closed with browser")
   emit({scene:"mute",revision:5,routes:["inactive","active"]})

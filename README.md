@@ -14,9 +14,9 @@ Native Voice support and conversation latency need an interactive test.
 
 The native web panel ships as a source module for the dashboard. Its integration
 is tracked in [palaia #1316](https://github.com/byte5ai/palaia/issues/1316).
-Updating the image alone cannot replace the dashboard's page header or install
-the web panel. Screen-only dashboards continue to use an on-demand compatibility
-view. Their generic website sign-in prompt does not apply to Phone.
+This source revision requires the native panel. A dashboard offering only a
+remote screen cannot operate Phone. Updating the image alone does not install
+the panel. The remote screen is reserved for the ChatGPT browser.
 
 ## Operator guide
 
@@ -37,8 +37,9 @@ view. Their generic website sign-in prompt does not apply to Phone.
    the browser sandbox and the container restrictions in place.
 4. Sign in normally, open the existing dot, and start Voice from that
    conversation. Grant the microphone only for that site. Use one tab.
-   Check the dot's identity and context with a fictional assignment. Choose **Browser ausblenden**
-   in the web view or **Telefon** in the compatibility view to return to the panel. Look for one playback and one microphone stream,
+   Check the dot's identity and context with a fictional assignment. Choose
+   **Browser ausblenden** to hide the browser while Voice continues running.
+   Look for one playback and one microphone stream,
    with no unexpected streams. A stream count alone cannot confirm the
    speaker, speech quality or retention of context. The screen carries
    pixels and input, no client microphone or speaker.
@@ -77,8 +78,7 @@ new ticketed screen WebSocket for this installation, and the dashboard's noVNC
 constructor. Call the returned cleanup function when leaving the route.
 
 The first connection sends the text frame `palaia.phone/v1` on open. The
-existing screen relay carries text and binary messages unchanged. Ignore a
-binary RFB banner that crossed the opening request. Phone sends an initial JSON
+existing screen relay carries text and binary messages unchanged. Phone sends an initial JSON
 snapshot and updates it when state changes. The schema contains only the
 protocol version, revision, scene, allowed actions, browser availability,
 route states, two arrays of 100 coarse peaks (0–127), remaining milliseconds
@@ -86,16 +86,16 @@ and packet counts. Each command contains exactly `action` and `revision`.
 The controller validates both against the current session. No command accepts
 a URL, browser arguments, credentials, phone number or audio data.
 
-A second ticketed WebSocket is only needed to see the browser. The noVNC client
-waits for the RFB banner and replies in binary. Closing the viewer leaves the
-controller and ChatGPT running. Without a native control session, a binary
-viewer also gets the compatibility panel. Both views use the same controller.
+To see the browser, open a second ticketed WebSocket and send the text frame
+`palaia.phone/browser/v1`. The noVNC client then receives the RFB banner and
+replies in binary. Viewing requires a running browser and a connected native
+panel. Closing the viewer leaves the controller and ChatGPT running.
 
 ## Diagnostics and development
 
 The only MCP tool is the read-only `get_audio_health`. It reports path
 availability, counts and ambiguity. It cannot navigate, sign in or start a
-call. The supervisor uses HTTP at `/mcp` and the dashboard uses the VNC
+call. The supervisor uses HTTP at `/mcp` and the dashboard uses the ticketed
 WebSocket at `/websockify`. The same server supports the palaia SDK's stdio
 test. Run the following in a development environment with the SDK installed.
 
