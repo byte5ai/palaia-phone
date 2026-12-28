@@ -191,10 +191,7 @@ export function mount(host, open, RFB) {
       if (attempt !== browserAttempt) return ws.close();
       screen = ws;
       ws.addEventListener("close", failed);
-      const start = () => ws.send("palaia.phone/browser/v1");
       if (ws.readyState > 1) return failed();
-      if (ws.readyState === 1) start();
-      else ws.addEventListener("open", start, {once:true});
       viewer = new RFB(el("browser"), ws, {shared: true});
       viewer.scaleViewport = viewer.focusOnClick = true;
       viewer.addEventListener("connect", () => {
