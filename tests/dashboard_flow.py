@@ -2,11 +2,11 @@
 import json
 from contextlib import contextmanager
 
-from websockets.exceptions import ConnectionClosedError
+from websockets.exceptions import ConnectionClosedError, ConnectionClosedOK
 from websockets.sync.client import connect
 
 from phone import audio, check
-from phone.health import check_display
+from phone.health import check_control, check_display
 
 ENDPOINT = "ws://127.0.0.1:6080/websockify"
 
@@ -20,6 +20,8 @@ def dashboard():
 
 def state(ws):
     frame = ws.recv(timeout=20)
+    if frame == b"RFB 003.008\n":
+        frame = ws.recv(timeout=3)
     assert isinstance(frame, str)
     message = json.loads(frame)
     assert message["v"] == 1
@@ -39,33 +41,10 @@ def expect_refusal(request):
             raise AssertionError("Unexpected display access")
 
 
-# Repeated health checks must leave the display available to the first viewer.
-for _ in range(7):
-    check_display()
-
-audio.wait_for(check.idle)
-expect_refusal(b"RFB 003.008\n")
-with dashboard() as first, dashboard() as second:
-    initial = state(first)
-    assert state(second) == initial
-    assert initial["actions"] == ["check"] and not initial["browser"]
-    expect_refusal("palaia.phone/browser/v1")
-    first.send(json.dumps(dict(action="check", revision=initial["revision"])))
-    assert state(second)["scene"] == "checking"
-
-with dashboard() as reconnect:
-    current = state(reconnect)
-    while current["scene"] in ("checking", "out", "in", "sip"):
-        current = state(reconnect)
-    assert current["scene"] == "login", current["scene"]
-    assert current["routes"] == ["checked", "checked"]
-    assert "firefox" in current["actions"] and not current["browser"]
-
-    # The test container has no network. Only a running browser may be viewed.
-    reconnect.send(json.dumps(dict(action="firefox", revision=current["revision"])))
-    assert state(reconnect)["browser"]
+@contextmanager
+def browser_view():
+    # Like the hub's noVNC client, wait for the display to speak first.
     with connect(ENDPOINT, proxy=None, open_timeout=2) as viewer:
-        viewer.send("palaia.phone/browser/v1")
         # A WebSocket frame may contain only part of an RFB message.
         pending = bytearray()
 
@@ -83,8 +62,54 @@ with dashboard() as reconnect:
         viewer.send(b"\x01")
         assert read(4) == bytes(4)
         viewer.send(b"\x01")
-        assert read(4) == b"\x05\x00\x03\x20"  # 1280 by 800
-    with dashboard() as another:
-        assert state(another)["browser"]
+        header = read(24)
+        assert header[:4] == b"\x05\x00\x03\x20"  # 1280 by 800
+        read(int.from_bytes(header[20:24], "big"))
+        yield viewer
+
+
+# Repeated health checks must leave the display available to the first viewer.
+for _ in range(7):
+    check_display()
+
+audio.wait_for(check.idle)
+expect_refusal(b"RFB 003.008\n")
+with dashboard() as first, dashboard() as second:
+    initial = state(first)
+    assert state(second) == initial
+    assert initial["actions"] == ["check"] and not initial["browser"]
+    expect_refusal(b"RFB 003.008\n")
+    first.send(json.dumps(dict(action="check", revision=initial["revision"])))
+    assert state(second)["scene"] == "checking"
+
+with dashboard() as reconnect:
+    current = state(reconnect)
+    while current["scene"] in ("checking", "out", "in", "sip"):
+        current = state(reconnect)
+    assert current["scene"] == "login", current["scene"]
+    assert current["routes"] == ["checked", "checked"]
+    assert "firefox" in current["actions"] and not current["browser"]
+
+    # The test container has no network. Only a running browser may be viewed.
+    reconnect.send(json.dumps(dict(action="firefox", revision=current["revision"])))
+    assert state(reconnect)["browser"]
+    # Control probes may receive a binary greeting before the first snapshot.
+    # None should consume a TigerVNC authentication attempt.
+    for _ in range(7):
+        check_control()
+    with browser_view():
+        with dashboard() as another:
+            assert state(another)["browser"]
+    with browser_view() as viewer:
+        reconnect.close()
+        try:
+            viewer.recv(timeout=3)
+        except ConnectionClosedOK:
+            pass
+        else:
+            raise AssertionError("Viewer outlived the last panel")
+
+with dashboard() as resumed:
+    assert state(resumed)["browser"]
 
 print("Native controls survived reconnect and browser viewer disconnect.")

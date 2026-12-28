@@ -12,11 +12,11 @@ Native Voice support and conversation latency need an interactive test.
 
 ## Dashboard support
 
-The native web panel ships as a source module for the dashboard. Its integration
-is tracked in [palaia #1316](https://github.com/byte5ai/palaia/issues/1316).
-This source revision requires the native panel. A dashboard offering only a
-remote screen cannot operate Phone. Updating the image alone does not install
-the panel. The remote screen is reserved for the ChatGPT browser.
+This source revision requires a dashboard with the
+[native Phone controls](https://github.com/byte5ai/palaia/pull/1322).
+The dashboard renders the controls and meters directly. Only the ChatGPT
+browser uses the remote screen. Updating the add-on image alone cannot
+install the dashboard controls.
 
 ## Operator guide
 
@@ -38,13 +38,14 @@ the panel. The remote screen is reserved for the ChatGPT browser.
 4. Sign in normally, open the existing dot, and start Voice from that
    conversation. Grant the microphone only for that site. Use one tab.
    Check the dot's identity and context with a fictional assignment. Choose
-   **Browser ausblenden** to hide the browser while Voice continues running.
+   **ChatGPT ausblenden** to hide the browser while Voice continues running.
    Look for one playback and one microphone stream,
    with no unexpected streams. A stream count alone cannot confirm the
    speaker, speech quality or retention of context. The screen carries
    pixels and input, no client microphone or speaker.
 5. With one active microphone and one active playback stream, choose
-   **Testanruf starten**. Use **Zum Chat** to return to the chat.
+   **Testanruf starten**. Use **ChatGPT einblenden** to reopen a hidden
+   browser or **Zu ChatGPT** to focus it.
    The local peer sends a short tone followed by silence. It counts
    returning packets above a signal threshold. The two meters show peak
    levels for the outgoing tone and the incoming audio over ten seconds.
@@ -71,11 +72,9 @@ providers have their own data policies.
 
 ## Native panel integration
 
-Bundle a reviewed copy of [web/phone.js](web/phone.js) with the dashboard.
-The add-on serves no web content on the dashboard origin. The module exports
-`mount(host, open, RFB)`. Pass an empty element, an async function creating a
-new ticketed screen WebSocket for this installation, and the dashboard's noVNC
-constructor. Call the returned cleanup function when leaving the route.
+The hub ships its own Phone interface. [web/phone.js](web/phone.js) is a
+reference client used by this repository's offline browser tests. The
+add-on serves no web content on the dashboard origin.
 
 The first connection sends the text frame `palaia.phone/v1` on open. The
 existing screen relay carries text and binary messages unchanged. Phone sends an initial JSON
@@ -86,10 +85,12 @@ and packet counts. Each command contains exactly `action` and `revision`.
 The controller validates both against the current session. No command accepts
 a URL, browser arguments, credentials, phone number or audio data.
 
-To see the browser, open a second ticketed WebSocket and send the text frame
-`palaia.phone/browser/v1`. The noVNC client then receives the RFB banner and
-replies in binary. Viewing requires a running browser and a connected native
-panel. Closing the viewer leaves the controller and ChatGPT running.
+Once a browser is running and a native panel is connected, Phone greets new
+ticketed WebSockets with a binary RFB 3.8 banner. A second panel ignores this
+banner and requests controls as usual. To view the browser, the dashboard
+opens a separate socket and lets noVNC answer the banner directly. Only this
+binary reply opens a connection to the display. Hiding the viewer leaves the
+controller and ChatGPT running. Closing the last panel disconnects the viewer.
 
 ## Diagnostics and development
 
