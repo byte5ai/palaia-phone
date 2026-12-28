@@ -12,8 +12,9 @@ Native Voice support and conversation latency need an interactive test.
 
 ## Dashboard support
 
-This source revision requires a dashboard with the
-[native Phone controls](https://github.com/byte5ai/palaia/pull/1322).
+Beta 4 requires the [native Phone controls](https://github.com/byte5ai/palaia/pull/1322)
+included in [palaia 3.1.0-rc2](https://github.com/byte5ai/palaia/releases/tag/v3.3.1.0-rc2).
+The dashboard in palaia 3.0.1 cannot operate Beta 4.
 The dashboard renders the controls and meters directly. Only the ChatGPT
 browser uses the remote screen. Updating the add-on image alone cannot
 install the dashboard controls.

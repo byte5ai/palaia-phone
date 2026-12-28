@@ -1,11 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.0.1-beta.4
 
 - Match palaia's native Phone viewer. The add-on greets noVNC directly and
   keeps the browser running when the operator hides it or reconnects.
 - Remove the Tk panel and its runtime dependency. Phone requires native web
-  controls. The remote viewer is available only for an active ChatGPT browser.
+  controls, available in palaia 3.1.0-rc2. The remote viewer is available
+  only for an active ChatGPT browser.
+- Complete the display handshake during health checks so repeated checks
+  leave the viewer available for sign-in.
 
 ## 0.0.1-beta.3
 
