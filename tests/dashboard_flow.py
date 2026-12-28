@@ -6,6 +6,7 @@ from websockets.exceptions import ConnectionClosedError
 from websockets.sync.client import connect
 
 from phone import audio, check
+from phone.health import check_display
 
 ENDPOINT = "ws://127.0.0.1:6080/websockify"
 
@@ -38,6 +39,10 @@ def expect_refusal(request):
             raise AssertionError("Unexpected display access")
 
 
+# Repeated health checks must leave the display available to the first viewer.
+for _ in range(7):
+    check_display()
+
 audio.wait_for(check.idle)
 expect_refusal(b"RFB 003.008\n")
 with dashboard() as first, dashboard() as second:
@@ -61,10 +66,24 @@ with dashboard() as reconnect:
     assert state(reconnect)["browser"]
     with connect(ENDPOINT, proxy=None, open_timeout=2) as viewer:
         viewer.send("palaia.phone/browser/v1")
-        banner = viewer.recv(timeout=3)
-        assert banner.startswith(b"RFB ")
+        # A WebSocket frame may contain only part of an RFB message.
+        pending = bytearray()
+
+        def read(size):
+            while len(pending) < size:
+                pending.extend(viewer.recv(timeout=3))
+            result = bytes(pending[:size])
+            del pending[:size]
+            return result
+
+        banner = read(12)
+        assert banner == b"RFB 003.008\n", banner
         viewer.send(banner)
-        assert viewer.recv(timeout=3)
+        assert 1 in read(read(1)[0])
+        viewer.send(b"\x01")
+        assert read(4) == bytes(4)
+        viewer.send(b"\x01")
+        assert read(4) == b"\x05\x00\x03\x20"  # 1280 by 800
     with dashboard() as another:
         assert state(another)["browser"]
 
