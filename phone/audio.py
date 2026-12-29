@@ -66,6 +66,11 @@ def bridge():
         owned.append(pactl("load-module", "module-remap-source", f"source_name={MIC}",
                            f"master={IN}.monitor", "channels=1", "channel_map=mono"))
         wait_for(ready)
+        # Firefox records from the server's default device, whatever PULSE_SOURCE
+        # says. Without this it is the monitor of its own playback.
+        pactl("set-default-sink", OUT)
+        pactl("set-default-source", MIC)
+        wait_for(lambda: (pactl("get-default-sink"), pactl("get-default-source")) == (OUT, MIC))
         yield
     finally:
         for module in reversed(owned):
@@ -83,7 +88,7 @@ def snapshot():
     devices = [sinks[OUT], sinks[IN], sources[MIC],
                sources[IN + ".monitor"], sources[OUT + ".monitor"]]
     muted = any(device.get("mute") is not False for device in devices)
-    unexpected = inactive = 0
+    unexpected = inactive = idle_playback = 0
     browsers = set()
     paused = {}
     for kind, field, browser, sip in (
@@ -109,11 +114,19 @@ def snapshot():
             # Keep inactive streams in the counts so duplicates still block the test.
             if stream.get("mute") is not False or stream.get("corked") is not False:
                 inactive += 1
+                idle_playback += field == "sink" and device == browser["index"]
                 if device == browser["index"]:
                     paused["browser" + suffix + "_inactive"] = True
+    # One page may play through several streams, such as the voice and a signal
+    # tone. A paused one does not matter while another one plays.
+    if counts["browser_playback"] > idle_playback:
+        counts["browser_playback"] -= idle_playback
+        inactive -= idle_playback
+        paused.pop("browser_playback_inactive", None)
+    single = [count for name, count in counts.items() if name != "browser_playback"]
     return {"paths_ready": True, **counts, **paused, "unexpected_streams": unexpected,
             "muted_device": muted, "inactive_streams": inactive,
-            "ambiguous": bool(unexpected or len(browsers) > 1 or max(counts.values()) > 1)}
+            "ambiguous": bool(unexpected or len(browsers) > 1 or max(single) > 1)}
 
 
 def status():

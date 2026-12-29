@@ -26,7 +26,8 @@ class PhoneTests(unittest.TestCase):
         state = dict(paths_ready=True, ambiguous=False, browser_playback=1, browser_microphone=1,
                      inactive_streams=0, muted_device=False)
         self.assertTrue(local_sip.voice_ready(state))
-        for change in (dict(ambiguous=True), dict(browser_playback=2), dict(browser_microphone=0)):
+        for change in (dict(ambiguous=True), dict(browser_playback=0), dict(browser_microphone=0),
+                       dict(browser_microphone=2)):
             self.assertFalse(local_sip.voice_ready(state | change))
         self.assertFalse(local_sip.voice_ready({"paths_ready": False}))
 
@@ -46,6 +47,16 @@ class PhoneTests(unittest.TestCase):
             self.assertFalse(ready(playback, dict(capture, properties={"application.process.binary": "chrome"})))
             sources[audio.MIC]["mute"] = True
             self.assertFalse(ready(playback, capture))
+
+    def test_one_page_may_play_through_several_streams(self):
+        stream = dict(properties={"application.process.binary": "firefox-esr"}, mute=False, corked=False)
+        playback, capture = dict(stream, sink=1), dict(stream, source=5)
+        paused = dict(playback, corked=True)
+        with patch.object(audio, "graph", return_value=devices()):
+            for streams, ready in [([playback, playback], True), ([paused, playback], True),
+                                   ([playback, paused], True), ([paused, paused], False)]:
+                with patch.object(audio, "items", side_effect=[streams, [capture]]):
+                    self.assertEqual(local_sip.voice_ready(audio.status()), ready, streams)
 
     def test_isolation_detects_crossed_or_leaking_signals(self):
         with patch.object(audio, "recording") as recorder, patch.object(audio, "play"), \
@@ -81,7 +92,7 @@ class PhoneTests(unittest.TestCase):
         capture = {"mute": False, "corked": False, "properties": {"application.process.binary": "chromium"}, "source": 5}
         with patch.object(audio, "graph", return_value=(sinks, sources)), \
                 patch.object(audio, "items", side_effect=[[playback], [capture],
-                                                          [playback, playback], [capture],
+                                                          [playback], [capture, capture],
                                                           [dict(playback, sink=2)], []]):
             state = audio.status()
             self.assertEqual((state["browser_playback"], state["browser_microphone"]), (1, 1))

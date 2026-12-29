@@ -245,7 +245,7 @@ class Controller:
                     return "inactive"
                 if self.state.get("muted_device") or self.state.get("ambiguous"):
                     return "check"
-                return "active" if self.state.get(device) == 1 else "waiting"
+                return "active" if self.state.get(device) else "waiting"
             return [label("browser_microphone"), label("browser_playback")]
         if self.started is not None:
             result = {"drop": "drop", "loss": "loss", "brief": "brief",

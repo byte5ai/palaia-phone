@@ -6,7 +6,57 @@ import tempfile
 from pathlib import Path
 import time
 
+from phone import audio, local_sip
 from phone.audio import endpoint
+
+# What ChatGPT's voice chat does, without a login: record the microphone, send
+# it over WebRTC, play what comes back and a signal tone beside it.
+VOICE_PAGE = """<!doctype html><title>voice</title><script type="module">
+const mic = await navigator.mediaDevices.getUserMedia({audio: true});
+const here = new RTCPeerConnection(), there = new RTCPeerConnection();
+here.onicecandidate = e => there.addIceCandidate(e.candidate);
+there.onicecandidate = e => here.addIceCandidate(e.candidate);
+there.ontrack = e => { const voice = new Audio(); voice.srcObject = e.streams[0]; voice.play();
+  window.voice = voice; };
+mic.getTracks().forEach(track => here.addTrack(track, mic));
+await here.setLocalDescription(await here.createOffer());
+await there.setRemoteDescription(here.localDescription);
+await there.setLocalDescription(await there.createAnswer());
+await here.setRemoteDescription(there.localDescription);
+const context = new AudioContext(), tone = context.createOscillator();
+tone.connect(context.destination); tone.start(); window.tone = tone;
+</script>"""
+
+
+def voice_chat():
+    """One tab with a voice chat is ready for the test, on the right devices."""
+    with tempfile.TemporaryDirectory() as folder:
+        Path(folder, "page").mkdir()
+        Path(folder, "page", "index.html").write_text(VOICE_PAGE)
+        profile = Path(folder, "profile")
+        profile.mkdir()
+        profile.joinpath("user.js").write_text(
+            'user_pref("media.navigator.permission.disabled", true);'
+            'user_pref("media.autoplay.default", 0);')
+        # getUserMedia needs a secure context, which localhost is.
+        with sp.Popen([sys.executable, "-m", "http.server", "9099", "--bind", "127.0.0.1",
+                       "--directory", folder + "/page"], stdout=sp.DEVNULL, stderr=sp.DEVNULL) as web, \
+                sp.Popen(["firefox-esr", "--no-remote", "--profile", str(profile),
+                          "http://localhost:9099/"], env=endpoint(True),
+                         stdout=sp.DEVNULL, stderr=sp.DEVNULL) as process:
+            try:
+                audio.wait_for(lambda: local_sip.voice_ready(audio.status()), seconds=40)
+                time.sleep(2)
+                return local_sip.voice_ready(audio.status()), audio.status()
+            except RuntimeError:
+                return False, audio.status()
+            finally:
+                for child in (process, web):
+                    child.terminate()
+                    try:
+                        child.wait(5)
+                    except sp.TimeoutExpired:
+                        child.kill()
 
 
 def window(browser, module=None):
@@ -51,6 +101,10 @@ if __name__ == "__main__":
     print("Visible browser windows:", results)
     if not any(results.values()):
         raise SystemExit("No browser window under supervisor restrictions")
+    ready, state = voice_chat()
+    print("Voice chat in one tab:", state)
+    if not ready:
+        raise SystemExit("A voice chat in one Firefox tab is not ready for the test")
     script = sys.stdin.read()
     if not script or not window("firefox-esr", script):
         raise SystemExit("Native Phone controls failed the offline Firefox flow")
