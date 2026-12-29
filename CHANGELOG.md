@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.1-beta.6
+
+- Let ChatGPT hear the phone. Firefox recorded its own playback instead of the
+  phone's microphone, and Phone then asked to close a second tab that did not
+  exist.
+- Accept a page that plays through more than one audio stream.
+
 ## 0.0.1-beta.5
 
 - Ask palaia for 2 GB of memory and let Firefox use less. ChatGPT nearly

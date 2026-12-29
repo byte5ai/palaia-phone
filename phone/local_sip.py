@@ -123,7 +123,7 @@ def voice_problem(state):
         return "Close other tabs and use one voice chat."
     if state["muted_device"] or state["inactive_streams"]:
         return "Unmute the audio devices and resume Voice."
-    if state["browser_microphone"] != 1 or state["browser_playback"] != 1:
+    if state["browser_microphone"] != 1 or state["browser_playback"] < 1:
         return "Start Voice in the browser and allow microphone access."
     return None
 

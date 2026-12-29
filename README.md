@@ -12,7 +12,7 @@ Native Voice support and conversation latency need an interactive test.
 
 ## Dashboard support
 
-Beta 5 requires palaia 3.1.0-rc7 or newer. palaia then gives the add-on the
+Beta 6 requires palaia 3.1.0-rc7 or newer. palaia then gives the add-on the
 2 GB of memory its catalog entry asks for (`container.memory_mb`). ChatGPT in
 Firefox nearly fills the 1 GB that every add-on had before.
 The dashboard renders the controls and meters directly. Only the ChatGPT
@@ -40,11 +40,11 @@ install the dashboard controls.
    conversation. Grant the microphone only for that site. Use one tab.
    Check the dot's identity and context with a fictional assignment. Choose
    **ChatGPT ausblenden** to hide the browser while Voice continues running.
-   Look for one playback and one microphone stream,
+   Look for one microphone stream and at least one playback stream,
    with no unexpected streams. A stream count alone cannot confirm the
    speaker, speech quality or retention of context. The screen carries
    pixels and input, no client microphone or speaker.
-5. With one active microphone and one active playback stream, choose
+5. With one active microphone and an active playback stream, choose
    **Testanruf starten**. Use **ChatGPT einblenden** to reopen a hidden
    browser or **Zu ChatGPT** to focus it.
    The local peer sends a short tone followed by silence. It counts
