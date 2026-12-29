@@ -1,6 +1,7 @@
 """Use the container's existing relay and a real audio preflight, without login."""
 import json
 from contextlib import contextmanager
+from pathlib import Path
 
 from websockets.exceptions import ConnectionClosedError, ConnectionClosedOK
 from websockets.sync.client import connect
@@ -111,5 +112,33 @@ with dashboard() as reconnect:
 
 with dashboard() as resumed:
     assert state(resumed)["browser"]
+
+
+def firefoxes():
+    """Pids of main browser processes, not their children."""
+    found = set()
+    for cmdline in Path("/proc").glob("[0-9]*/cmdline"):
+        try:
+            if b"\0--no-remote\0" in cmdline.read_bytes():
+                found.add(cmdline.parent.name)
+        except OSError:
+            pass
+    return found
+
+
+# A restart replaces the browser under the connected panel.
+with dashboard() as panel:
+    current = state(panel)
+    while "firefox" not in current["actions"]:
+        current = state(panel)
+    before = firefoxes()
+    panel.send(json.dumps(dict(action="firefox", revision=current["revision"])))
+    restarted = state(panel)
+    assert restarted["revision"] > current["revision"] and restarted["browser"]
+    while "firefox" not in restarted["actions"]:
+        restarted = state(panel)
+        assert restarted["browser"], restarted["scene"]
+    after = firefoxes()
+    assert before and after and not before & after, (before, after)
 
 print("Native controls survived reconnect and browser viewer disconnect.")

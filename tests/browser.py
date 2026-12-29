@@ -1,4 +1,5 @@
 """Check an actual window under the supervisor constraints, without login."""
+import json
 import subprocess as sp
 import sys
 import tempfile
@@ -44,6 +45,8 @@ def window(browser, module=None):
 
 
 if __name__ == "__main__":
+    # Fails if the image user cannot reach the policy, which Firefox would not report.
+    json.loads(Path("/etc/firefox/policies/policies.json").read_text())
     results = {name: window(name) for name in ("chromium", "firefox-esr")}
     print("Visible browser windows:", results)
     if not any(results.values()):

@@ -19,7 +19,8 @@ class PhoneTests(unittest.TestCase):
         entry = json.loads(Path("catalog-entry.json").read_text())
         self.assertEqual({key: entry[key] for key in manifest}, manifest)
         self.assertEqual(entry["source"]["value"].split(":")[-1], Path("VERSION").read_text().strip())
-        self.assertEqual(entry["container"], {"port": 8000, "web_port": 6080, "path": "/mcp"})
+        self.assertEqual(entry["container"], {"port": 8000, "web_port": 6080, "path": "/mcp",
+                                              "memory_mb": 2048})
 
     def test_live_requires_exactly_one_browser_pair(self):
         state = dict(paths_ready=True, ambiguous=False, browser_playback=1, browser_microphone=1,

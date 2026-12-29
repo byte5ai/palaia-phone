@@ -1,10 +1,12 @@
 """One session shared by the dashboard and the audio worker."""
 import json
+import subprocess
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from phone import controller, local_sip
 
@@ -20,6 +22,7 @@ class ControllerTests(unittest.TestCase):
         self.status = self.enterContext(patch.object(controller.audio, "status", return_value=READY.copy()))
         self.launch = self.enterContext(patch.object(controller.sp, "Popen"))
         self.launch.return_value.poll.return_value = None
+        self.killpg = self.enterContext(patch.object(controller.os, "killpg", side_effect=ProcessLookupError))
         self.check = self.enterContext(patch.object(controller.check, "check", return_value="OK"))
 
     def wait(self, scene):
@@ -71,7 +74,7 @@ class ControllerTests(unittest.TestCase):
         self.ready()
         self.press("call")
         self.wait("drop")
-        self.assertEqual(self.phone.actions(), ["retry"])
+        self.assertEqual(self.phone.actions(), ["retry", "firefox"])
         self.press("retry")
         self.wait("ready")
         self.press("call")
@@ -87,6 +90,42 @@ class ControllerTests(unittest.TestCase):
         self.wait("done")
         self.assertFalse(self.phone.action("call", revision))
         self.assertEqual(self.check.call_count, 2)
+
+    def test_browser_restart_answers_at_once_and_ignores_the_old_browser(self):
+        self.ready()
+        old = self.phone.browser
+        gone = threading.Event()
+        old.wait.side_effect = lambda _: gone.wait(2)
+        new = MagicMock(**{"poll.return_value": None})
+        self.launch.return_value = new
+        self.status.return_value = READY | {"browser_playback": 0}
+        self.wait("voice")
+        revision = self.phone.revision
+        self.press("firefox")
+        view = self.phone.view()
+        self.assertGreater(view["revision"], revision)
+        self.assertEqual((view["scene"], view["browser"], view["actions"]), ("voice", True, []))
+        # The old browser leaving is no failure, and its last audio no news.
+        old.poll.return_value = old.returncode = 1
+        self.phone.handle(dict(source=old, state=READY))
+        self.phone.tick()
+        self.assertEqual((self.phone.scene, self.launch.call_count), ("voice", 1))
+        self.status.return_value = READY
+        gone.set()
+        self.wait("ready")
+        self.assertIs(self.phone.browser, new)
+        self.assertEqual(self.launch.call_count, 2)
+        self.assertEqual(*(call.args for call in self.launch.call_args_list))
+        self.assertEqual(self.phone.actions(), ["call", "firefox"])
+
+    def test_browser_cannot_be_restarted_during_a_call(self):
+        self.ready()
+        self.check.side_effect = lambda *, live, report, cancel: cancel.wait(2) and "Stopped"
+        self.press("call")
+        self.assertFalse(self.phone.action("firefox", self.phone.revision))
+        self.press("stop")
+        self.wait("stopped")
+        self.assertIn("firefox", self.phone.actions())
 
     def test_disconnect_does_not_cancel_or_restart_the_measurement(self):
         self.ready()
@@ -131,3 +170,15 @@ class ControllerTests(unittest.TestCase):
         self.assertEqual(self.phone.scene, "login")
         self.assertFalse(self.phone.view()["browser"])
         self.assertNotIn("call", self.phone.actions())
+
+
+class EndBrowserTests(unittest.TestCase):
+    def test_ends_a_browser_that_ignores_quitting_and_its_children(self):
+        script = "trap '' TERM; sleep 60 & echo $!; wait; wait"
+        with subprocess.Popen(["sh", "-c", script], start_new_session=True,
+                              stdout=subprocess.PIPE, text=True) as process:
+            child = int(process.stdout.readline())
+            controller.end_browser(process, seconds=0.2)
+            self.assertIsNotNone(process.poll())
+            stat = Path(f"/proc/{child}/stat")
+            self.assertTrue(not stat.exists() or stat.read_text().split()[2] == "Z")

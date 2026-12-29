@@ -12,9 +12,9 @@ Native Voice support and conversation latency need an interactive test.
 
 ## Dashboard support
 
-Beta 4 requires the [native Phone controls](https://github.com/byte5ai/palaia/pull/1322)
-included in [palaia 3.1.0-rc2](https://github.com/byte5ai/palaia/releases/tag/v3.3.1.0-rc2).
-The dashboard in palaia 3.0.1 cannot operate Beta 4.
+Beta 5 requires palaia 3.1.0-rc7 or newer. palaia then gives the add-on the
+2 GB of memory its catalog entry asks for (`container.memory_mb`). ChatGPT in
+Firefox nearly fills the 1 GB that every add-on had before.
 The dashboard renders the controls and meters directly. Only the ChatGPT
 browser uses the remote screen. Updating the add-on image alone cannot
 install the dashboard controls.
@@ -55,6 +55,8 @@ install the dashboard controls.
    ends this test early. Muted or paused streams block the test. A gap
    of one second, fewer than 450 distinct packets out of the expected 500
    or less than 100 ms of total signal makes the result unusable. No other party is connected.
+   If ChatGPT does not load or stops responding, restart the browser from the
+   Phone page. This keeps the sign-in and is possible whenever no test runs.
 6. For a fresh session stop and start the add-on. Removing it in palaia
    tears down the container. Profiles, module IDs and test samples are
    ephemeral. Closing the dashboard alone leaves the session running.
@@ -68,8 +70,9 @@ Both buses use mono at 48 kHz. The add-on creates them in its own PipeWire
 session. It does not mount host devices, publish host ports or change host
 defaults. Network access is for the browser. Use palaia's isolated network
 and authenticated screen relay only. Never publish either container port.
-The add-on does not persist audio, transcripts or browser sessions. Service
-providers have their own data policies.
+The add-on does not persist audio, transcripts or browser sessions. Firefox keeps
+no disk cache, because the profile lives in memory ([policies.json](policies.json)).
+Service providers have their own data policies.
 
 ## Native panel integration
 
@@ -85,6 +88,9 @@ route states, two arrays of 100 coarse peaks (0–127), remaining milliseconds
 and packet counts. Each command contains exactly `action` and `revision`.
 The controller validates both against the current session. No command accepts
 a URL, browser arguments, credentials, phone number or audio data.
+While a browser runs and no test does, the action `firefox` restarts it with
+the same profile. The new revision answers the command at once, and the scene
+stays `voice` with `browser` true until the new browser is open.
 
 Once a browser is running and a native panel is connected, Phone greets new
 ticketed WebSockets with a binary RFB 3.8 banner. A second panel ignores this
