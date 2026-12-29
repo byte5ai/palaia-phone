@@ -1,6 +1,7 @@
 """Start and supervise the private desktop. No host paths or audio devices."""
 import os
 import signal
+import socket
 import subprocess as sp
 import sys
 import time
@@ -23,6 +24,22 @@ def start(stack, *cmd):
     return process
 
 
+def accepts(path):
+    with socket.socket(socket.AF_UNIX) as probe:
+        try:
+            probe.connect(str(path))
+        except OSError:
+            return False
+    return True
+
+
+def start_audio(stack):
+    """WirePlumber and the Pulse server quit at once if PipeWire does not answer yet."""
+    pipewire = start(stack, "pipewire")
+    wait_for(lambda: accepts(RUNTIME / "pipewire-0"), seconds=20)
+    return [pipewire, start(stack, "wireplumber"), start(stack, "pipewire-pulse")]
+
+
 def main():
     if os.getuid() == 0:
         raise RuntimeError("run as the image user")
@@ -30,7 +47,7 @@ def main():
     for folder in (RUNTIME, RUNTIME.parent / "home", RUNTIME.parent / "phone-firefox"):
         folder.mkdir(mode=0o700, exist_ok=True)
     with ExitStack() as stack:
-        services = [start(stack, name) for name in ("pipewire", "wireplumber", "pipewire-pulse")]
+        services = start_audio(stack)
         stack.enter_context(bridge())
         services.append(start(stack, "Xtigervnc", ":1", "-geometry", "1280x800", "-depth", "24",
                               "-nolisten", "tcp", "-rfbport", "-1", "-rfbunixpath",

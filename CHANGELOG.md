@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.0.1-beta.5
+
+- Ask palaia for 2 GB of memory and let Firefox use less. ChatGPT nearly
+  filled the 1 GB limit, so pages could stall. Requires palaia 3.1.0-rc7.
+- Restart the browser from the Phone page whenever no test runs. The sign-in
+  survives.
+- Open ChatGPT alone, without Firefox's privacy notice in a second tab.
+- Start the audio services only once PipeWire answers. On a slow start,
+  WirePlumber gave up and the add-on stopped.
+
 ## 0.0.1-beta.4
 
 - Match palaia's native Phone viewer. The add-on greets noVNC directly and

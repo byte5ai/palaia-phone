@@ -18,6 +18,9 @@ ENV PATH="/opt/phone/bin:${PATH}" PYTHONDONTWRITEBYTECODE=1 \
     PULSE_SERVER=unix:/tmp/phone-runtime/pulse/native
 COPY server.py manifest.json ./
 COPY phone/ phone/
+COPY policies.json ./
+# Firefox runs as the image user and silently ignores a policy it cannot read.
+RUN install -D -m 644 policies.json /etc/firefox/policies/policies.json
 USER 10001:10001
 EXPOSE 8000 6080
 HEALTHCHECK --interval=15s --timeout=8s --start-period=25s --retries=3 \

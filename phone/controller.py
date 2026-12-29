@@ -1,7 +1,9 @@
 """One operator-controlled audio session per container, independent of any view."""
 import asyncio
 import math
+import os
 import queue
+import signal
 import subprocess as sp
 import threading
 import time
@@ -19,6 +21,30 @@ def browser_page(state):
     return "ready" if local_sip.voice_ready(state) else "voice"
 
 
+COMMANDS = {
+    "firefox": ["firefox-esr", "--no-remote", "--profile", "/tmp/phone-firefox"],
+    "chromium": ["chromium", "--no-first-run", "--user-data-dir=/tmp/phone-chromium"],
+}
+QUIT_SECONDS = 8
+
+
+def end_browser(process, seconds=QUIT_SECONDS):
+    """Let a browser quit and save its profile, then end whatever it left."""
+    process.terminate()
+    try:
+        process.wait(seconds)
+    except sp.TimeoutExpired:
+        pass
+    # The browser leads its own process group. Init reaps its orphans.
+    for _ in range(40):
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            return
+        process.poll()
+        time.sleep(0.05)
+
+
 class Controller:
     """Only the event loop changes state. Audio workers post sanitized events."""
 
@@ -28,7 +54,7 @@ class Controller:
         self.revision = 0
         self.state = {"paths_ready": False}
         self.events = queue.SimpleQueue()
-        self.polling = self.running = False
+        self.polling = self.running = self.restarting = False
         self.next_poll = 0
         self.stop = threading.Event()
         self.reset_meter()
@@ -47,13 +73,15 @@ class Controller:
     def actions(self):
         if self.running:
             return ["stop"] if self.scene in ("starting", "live") else []
+        if self.restarting:
+            return []
         if self.browser is None:
             if self.scene in ("login", "browser_failed"):
                 return ["firefox", "check", "chromium"]
             return ["check"]
         if self.scene == "drop":
-            return ["retry"]
-        return ["call"] if browser_page(self.state) == "ready" else []
+            return ["retry", "firefox"]
+        return ["call", "firefox"] if browser_page(self.state) == "ready" else ["firefox"]
 
     def report(self, **fields):
         self.events.put(fields)
@@ -78,18 +106,17 @@ class Controller:
             self.stop.set()
             self.change("stopping")
         elif key in ("firefox", "chromium"):
-            cmd = (["firefox-esr", "--no-remote", "--profile", "/tmp/phone-firefox"]
-                   if key == "firefox" else
-                   ["chromium", "--no-first-run", "--user-data-dir=/tmp/phone-chromium"])
-            try:
-                self.browser = sp.Popen([*cmd, "https://chatgpt.com/"], env=audio.endpoint(True),
-                                        stdin=sp.DEVNULL, stdout=sp.DEVNULL, stderr=sp.DEVNULL)
-            except OSError:
-                self.change("browser_failed")
+            if self.browser is None:
+                self.open_browser(key)
             else:
+                # The profile stays, and with it the sign-in.
+                self.restarting = True
+                self.reset_meter()
                 self.state = {"paths_ready": False}
-                self.change("voice")
-                self.next_poll = 0
+                self.scene = "voice"
+                self.revision += 1  # Answers the command even without a new scene.
+                threading.Thread(target=self.close_browser, args=(self.browser, key),
+                                 daemon=True).start()
         elif key == "retry":
             self.reset_meter()
             self.change("voice")
@@ -106,11 +133,30 @@ class Controller:
             threading.Thread(target=self.run_check, args=(live,), daemon=True).start()
         return True
 
+    def open_browser(self, key):
+        try:
+            self.browser = sp.Popen([*COMMANDS[key], "https://chatgpt.com/"],
+                                    env=audio.endpoint(True), start_new_session=True,
+                                    stdin=sp.DEVNULL, stdout=sp.DEVNULL, stderr=sp.DEVNULL)
+        except OSError:
+            self.browser = None
+            self.change("browser_failed")
+        else:
+            self.state = {"paths_ready": False}
+            self.change("voice")
+            self.next_poll = 0
+
+    def close_browser(self, browser, then):
+        try:
+            end_browser(browser)
+        finally:
+            self.report(closed=browser, then=then)
+
     def handle(self, event):
         if "state" in event:
             if "source" in event:
                 self.polling = False
-                if event["source"] is not self.browser or self.running:
+                if event["source"] is not self.browser or self.running or self.restarting:
                     return
             self.state = event["state"]
             if not self.running:
@@ -120,6 +166,9 @@ class Controller:
                     if self.scene != page:
                         self.reset_meter()
                     self.change(page)
+        elif "closed" in event:
+            self.restarting = False
+            self.open_browser(event["then"])
         elif "outcome" in event:
             self.running = False
             outcome = event["outcome"]
@@ -149,7 +198,7 @@ class Controller:
     def tick(self):
         while not self.events.empty():
             self.handle(self.events.get_nowait())
-        if self.browser is None:
+        if self.browser is None or self.restarting:
             return
         if self.browser.poll() is not None:
             if self.running:
@@ -171,7 +220,7 @@ class Controller:
         finally:
             self.stop.set()
             if self.browser is not None and self.browser.poll() is None:
-                self.browser.terminate()
+                end_browser(self.browser, seconds=2)
 
     def view(self):
         elapsed = time.monotonic() - self.started if self.started is not None else 0
