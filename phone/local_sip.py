@@ -124,6 +124,8 @@ class ProbeError(RuntimeError):
 def voice_problem(state):
     if not state["paths_ready"]:
         return "Audio devices unavailable. Restart the add-on."
+    if state.get("wrong_device"):
+        return "The browser uses another audio device. Restart it."
     if state["ambiguous"]:
         return "Close other tabs and use one voice chat."
     if state["muted_device"] or state["inactive_streams"]:

@@ -11,6 +11,7 @@ from pathlib import Path
 
 OUT, IN = "bob_to_phone", "phone_to_bob"
 MIC = "phone_microphone"
+BROWSERS = {"chromium", "chrome", "firefox", "firefox-esr"}
 RATE = 48000
 RUNTIME = Path("/tmp/phone-runtime")
 
@@ -89,6 +90,7 @@ def snapshot():
                sources[IN + ".monitor"], sources[OUT + ".monitor"]]
     muted = any(device.get("mute") is not False for device in devices)
     unexpected = inactive = idle_playback = 0
+    misrouted = {"sink": 0, "source": 0}
     browsers = set()
     paused = {}
     for kind, field, browser, sip in (
@@ -100,7 +102,7 @@ def snapshot():
             binary = props.get("application.process.binary", "")
             device = stream[field]
             suffix = "_playback" if field == "sink" else "_microphone"
-            if binary in {"chromium", "chrome", "firefox", "firefox-esr"} and device == browser["index"]:
+            if binary in BROWSERS and device == browser["index"]:
                 browsers.add(binary)
                 counts["browser" + suffix] += 1
             elif binary == "baresip" and device == sip["index"]:
@@ -110,6 +112,9 @@ def snapshot():
                 continue
             else:
                 unexpected += 1
+                if binary in BROWSERS:
+                    browsers.add(binary)
+                    misrouted[field] += 1
                 continue
             # Keep inactive streams in the counts so duplicates still block the test.
             if stream.get("mute") is not False or stream.get("corked") is not False:
@@ -123,8 +128,13 @@ def snapshot():
         counts["browser_playback"] -= idle_playback
         inactive -= idle_playback
         paused.pop("browser_playback_inactive", None)
+    # One page on a device other than the phone's. A second recording means a
+    # second page, whatever its device.
+    wrong_device = (0 < unexpected == sum(misrouted.values()) and len(browsers) == 1
+                    and counts["browser_microphone"] + misrouted["source"] <= 1)
     single = [count for name, count in counts.items() if name != "browser_playback"]
     return {"paths_ready": True, **counts, **paused, "unexpected_streams": unexpected,
+            "wrong_device": wrong_device,
             "muted_device": muted, "inactive_streams": inactive,
             "ambiguous": bool(unexpected or len(browsers) > 1 or max(single) > 1)}
 

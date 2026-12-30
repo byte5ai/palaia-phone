@@ -28,8 +28,8 @@ tone.connect(context.destination); tone.start(); window.tone = tone;
 </script>"""
 
 
-def voice_chat():
-    """One tab with a voice chat is ready for the test, on the right devices."""
+def voice_chat(reached):
+    """Open one tab with a voice chat and wait until its audio state is the expected one."""
     with tempfile.TemporaryDirectory() as folder:
         Path(folder, "page").mkdir()
         Path(folder, "page", "index.html").write_text(VOICE_PAGE)
@@ -45,9 +45,10 @@ def voice_chat():
                           "http://localhost:9099/"], env=endpoint(True),
                          stdout=sp.DEVNULL, stderr=sp.DEVNULL) as process:
             try:
-                audio.wait_for(lambda: local_sip.voice_ready(audio.status()), seconds=40)
+                audio.wait_for(lambda: reached(audio.status()), seconds=40)
                 time.sleep(2)
-                return local_sip.voice_ready(audio.status()), audio.status()
+                state = audio.status()
+                return reached(state), state
             except RuntimeError:
                 return False, audio.status()
             finally:
@@ -101,10 +102,19 @@ if __name__ == "__main__":
     print("Visible browser windows:", results)
     if not any(results.values()):
         raise SystemExit("No browser window under supervisor restrictions")
-    ready, state = voice_chat()
+    ready, state = voice_chat(local_sip.voice_ready)
     print("Voice chat in one tab:", state)
     if not ready:
         raise SystemExit("A voice chat in one Firefox tab is not ready for the test")
+    # The same tab records its own playback when that is the default device.
+    audio.pactl("set-default-source", audio.OUT + ".monitor")
+    try:
+        named, state = voice_chat(lambda state: state.get("wrong_device"))
+    finally:
+        audio.pactl("set-default-source", audio.MIC)
+    print("Voice chat on the wrong device:", state)
+    if not named:
+        raise SystemExit("One tab on the wrong device was not recognized as such")
     script = sys.stdin.read()
     if not script or not window("firefox-esr", script):
         raise SystemExit("Native Phone controls failed the offline Firefox flow")

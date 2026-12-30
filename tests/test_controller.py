@@ -66,6 +66,13 @@ class ControllerTests(unittest.TestCase):
             sip.assert_not_called()
         self.assertNotIn("call", self.phone.actions())
 
+    def test_the_dashboard_learns_why_the_audio_is_ambiguous(self):
+        self.ready()
+        self.assertIsNone(self.phone.view()["cause"])
+        for wrong, cause in ((True, "device"), (False, "tab")):
+            self.phone.handle({"state": READY | dict(ambiguous=True, wrong_device=wrong)})
+            self.assertEqual((self.phone.view()["scene"], self.phone.view()["cause"]), ("extra", cause))
+
     def test_retry_after_preflight_failure_and_dropped_call(self):
         self.check.side_effect = [RuntimeError(), "OK", local_sip.ProbeError("drop", "gap"), "OK"]
         self.press("check")

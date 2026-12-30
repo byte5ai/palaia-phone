@@ -63,6 +63,19 @@ class PhoneTests(unittest.TestCase):
                 with patch.object(audio, "items", side_effect=[streams, [capture]]):
                     self.assertEqual(local_sip.voice_ready(audio.status()), ready, streams)
 
+    def test_a_wrong_device_is_not_a_second_tab(self):
+        stream = dict(properties={"application.process.binary": "firefox-esr"}, mute=False, corked=False)
+        play, mic = dict(stream, sink=1), dict(stream, source=5)
+        own_sound, other_app = dict(stream, source=3), dict(play, sink=2, properties={})
+        with patch.object(audio, "graph", return_value=devices()):
+            for playback, capture, wrong in [([play], [own_sound], True), ([dict(play, sink=2)], [mic], True),
+                                             ([play], [mic, own_sound], False), ([play], [mic, mic], False),
+                                             ([play, other_app], [own_sound], False), ([play], [mic], False)]:
+                with patch.object(audio, "items", side_effect=[playback, capture]):
+                    state = audio.status()
+                self.assertEqual(state["wrong_device"], wrong, (playback, capture))
+                self.assertEqual(state["ambiguous"], (playback, capture) != ([play], [mic]))
+
     def test_isolation_detects_crossed_or_leaking_signals(self):
         with patch.object(audio, "recording") as recorder, patch.object(audio, "play"), \
                 patch.object(audio.time, "sleep"):

@@ -228,7 +228,13 @@ class Controller:
         return dict(v=1, revision=self.revision, scene=self.scene, actions=self.actions(),
                     browser=self.browser is not None, levels=self.levels, packets=self.packets,
                     active=self.active, remainingMs=max(0, math.ceil((duration - elapsed) * 1000)),
-                    routes=self.routes())
+                    routes=self.routes(), cause=self.cause())
+
+    def cause(self):
+        """Why the scene is `extra`. Dashboards that do not know the field ignore it."""
+        if self.scene != "extra":
+            return None
+        return "device" if self.state.get("wrong_device") else "tab"
 
     def routes(self):
         if self.scene in ("login", "browser_failed", "sip", "sip_failed"):
