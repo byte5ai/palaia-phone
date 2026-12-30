@@ -31,6 +31,11 @@ class PhoneTests(unittest.TestCase):
             self.assertFalse(local_sip.voice_ready(state | change))
         self.assertFalse(local_sip.voice_ready({"paths_ready": False}))
 
+    def test_the_call_says_the_whole_greeting_once(self):
+        frames = [local_sip.greeting_frame(seq) for seq in range(local_sip.TEST_FRAMES)]
+        self.assertEqual({len(frame) for frame in frames}, {len(local_sip.PAYLOAD)})
+        self.assertEqual(b"".join(frames).strip(b"\xff"), local_sip.GREETING.strip(b"\xff"))
+
     def test_only_active_streams_from_one_browser_are_ready(self):
         sinks, sources = devices()
         with patch.object(audio, "graph", return_value=(sinks, sources)):

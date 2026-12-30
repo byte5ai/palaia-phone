@@ -45,7 +45,9 @@ with sp.Popen(audio.pacat(False, audio.OUT), stdin=sp.PIPE) as generator, \
             assert readings[0]["stage"] == "live"
             assert readings[-1]["packets"] >= local_sip.MIN_PACKETS
             assert any(r["peak"] > 47 for r in readings[1:])
-            assert sum(r["sent"] > 0 for r in readings[1:]) == 2
+            # The greeting takes seconds and leaves at least half the call for the answer.
+            spoken = [r["point"] for r in readings[1:] if r["sent"] > 47]
+            assert len(spoken) > 15 and max(spoken) < local_sip.METER_POINTS / 2, spoken
         print(result)
         if "Signal in 0 " in result or "Local call ended" not in result:
             raise RuntimeError("no synthetic signal in RTP")

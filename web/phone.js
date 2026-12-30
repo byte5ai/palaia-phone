@@ -82,7 +82,7 @@ footer{margin-top:16px;font-size:12px;color:var(--secondary);line-height:1.55;al
   <p id="chatState" role="status"></p><div id="browser" role="application" aria-label="ChatGPT im isolierten Browser"></div>
 </div>
 </section>
-<footer><svg><use href="#lock"/></svg><span>Das Add-on speichert keine Gesprächsinhalte. Der Testton erreicht die aktive Voice-Sitzung bei ChatGPT. Über das Dashboard hörst du kein Gespräch.</span></footer></main></div>`;
+<footer><svg><use href="#lock"/></svg><span>Das Add-on speichert keine Gesprächsinhalte. Der Testsatz erreicht die aktive Voice-Sitzung bei ChatGPT. Über das Dashboard hörst du kein Gespräch.</span></footer></main></div>`;
 
 const pages = {
   first: [0, "Zuerst die Audiowege prüfen", "Wir senden zwei Testtöne und prüfen die lokale Telefonverbindung. Dafür brauchst du keine Anmeldung.", "Audiotest starten", "check", false],
@@ -97,12 +97,12 @@ const pages = {
   mute: [2, "Audio stumm oder pausiert", "Prüfe Mikrofon und Wiedergabe in ChatGPT und setze Voice fort. Wir prüfen die Verbindung automatisch.", "Zum Chat", "chat", true],
   extra: [2, "Weitere Audiostreams erkannt", "Schließe andere Tabs und lass nur einen Sprachchat geöffnet.", "Zum Chat", "chat", true],
   devices: [2, "Audiogeräte nicht verfügbar", "Warte einen Moment. Bleibt die Verbindung unterbrochen, starte das Add-on neu.", "Zum Chat", "chat", true],
-  ready: [3, "Bereit für den Testanruf", "Wir senden einen kurzen Ton und messen zehn Sekunden lang das Antwortsignal. Bitte deinen Dot im Chat um eine kurze Antwort.", "Testanruf starten", "call", false],
+  ready: [3, "Bereit für den Testanruf", "Wir sprechen einen kurzen englischen Satz und messen zehn Sekunden lang, ob dein Dot antwortet.", "Testanruf starten", "call", false],
   starting: [3, "Testanruf wird aufgebaut", "Wir verbinden das lokale Telefon mit der aktiven Voice-Sitzung.", "Anruf stoppen", "stop", false],
-  live: [3, "Lokaler Testanruf läuft", "Wir senden einen kurzen Ton und prüfen, ob ein Signal vom Dot zurückkommt.", "Anruf stoppen", "stop", false],
+  live: [3, "Lokaler Testanruf läuft", "Wir sprechen einen kurzen Satz und prüfen, ob ein Signal vom Dot zurückkommt.", "Anruf stoppen", "stop", false],
   stopping: [3, "Anruf wird beendet", "Wir trennen die lokale Telefonverbindung.", "", "", false],
   stopped: [3, "Test abgebrochen", "Du hast den Anruf beendet. Die Messung wurde verworfen.", "Erneut starten", "call", false],
-  done: [3, "Signal empfangen", "Der Testton ging an den Sprachchat. Vom Browser kam ein Signal zurück. Ob dein Dot den Ton gehört oder verstanden hat, lässt sich so nicht prüfen.", "Noch einmal testen", "call", false],
+  done: [3, "Signal empfangen", "Der Testsatz ging an den Sprachchat. Vom Browser kam ein Signal zurück. Ob dein Dot den Satz verstanden hat, lässt sich so nicht prüfen.", "Noch einmal testen", "call", false],
   silent: [3, "Kein Antwortsignal", "Die Verbindung war stabil, aber es war still. Bitte deinen Dot per Text um eine Antwort während des nächsten Tests.", "Erneut starten", "call", true],
   brief: [3, "Antwortsignal zu kurz", "Weniger als 100 Millisekunden Signal reichen für den Test nicht aus. Bitte deinen Dot, während des Tests zu sprechen.", "Erneut starten", "call", true],
   drop: [3, "Rückkanal unterbrochen", "Wir haben den Test beendet. Prüfe, ob Voice noch verbunden ist.", "Verbindung prüfen", "retry", true],
@@ -156,7 +156,7 @@ export function mount(host, open, RFB) {
 
   el("meters").innerHTML = ["Telefon → Dot","Dot → Telefon"].map((name,i) =>
     `<div class="wave-row">${icon(i ? "sound":"mic")}<div class="route"><b>${name}</b>
-      <small>${i ? "Antwortsignal":"Testton"}</small></div>
+      <small>${i ? "Antwortsignal":"Testsatz"}</small></div>
       <svg aria-hidden="true" class="wave" viewBox="0 0 400 44" preserveAspectRatio="none">
       <path id="wave${i}"/></svg><span class="state" id="status${i}"></span></div>`).join("");
   el("data").innerHTML = [

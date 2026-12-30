@@ -4,5 +4,6 @@
 !server.py
 !phone/
 !phone/*.py
+!phone/greeting.ulaw
 !requirements.txt
 !policies.json

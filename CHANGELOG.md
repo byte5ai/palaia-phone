@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.1-beta.7
+
+- Speak to ChatGPT in the test call. The call only sent a short beep, which a
+  voice chat does not treat as speech, so ChatGPT heard nothing and stayed
+  silent.
+
 ## 0.0.1-beta.6
 
 - Let ChatGPT hear the phone. Firefox recorded its own playback instead of the

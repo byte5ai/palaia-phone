@@ -25,6 +25,11 @@ module_app menu.so
 """
 # 1 kHz G.711 mu-law, 20 ms per packet at 8 kHz.
 PAYLOAD = bytes.fromhex("ff a9 9f a9 ff 29 1f 29") * 20
+# "Hello, this is a test call. Can you hear me?" as 8 kHz mu-law. A voice chat
+# ignores tones, so only speech gives it something to answer. Synthesized with
+# Piper and its LJ Speech voice, whose recordings are in the public domain.
+GREETING = Path(__file__).with_name("greeting.ulaw").read_bytes()
+GREETING_START = 20  # Frames of silence first, so that the call is up.
 
 
 def header(text, name):
@@ -148,8 +153,13 @@ def pcmu_peak(payload):
     return 127 - min(sample & 127 for sample in payload)
 
 
+def greeting_frame(seq):
+    start = (seq - GREETING_START) * len(PAYLOAD)
+    return GREETING[max(start, 0):max(start + len(PAYLOAD), 0)].ljust(len(PAYLOAD), b"\xff")
+
+
 def live_media(sock, port, report=None, cancel=None):
-    """Send a short cue and silence. Count active RTP frames without retaining speech."""
+    """Say a greeting, then stay silent for the answer. Count active RTP frames without retaining speech."""
     active = 0
     received = set()
     sock.setblocking(False)
@@ -168,7 +178,7 @@ def live_media(sock, port, report=None, cancel=None):
                 raise ProbeError("voice", problem)
             if seq > 50 and not (state["sip_microphone"] == state["sip_playback"] == 1):
                 raise ProbeError("drop", "SIP streams missing")
-        payload = PAYLOAD if 20 <= seq < 30 else b"\xff" * 160
+        payload = greeting_frame(seq)
         sent = max(sent, pcmu_peak(payload))
         sock.sendto(struct.pack("!BBHII", 128, 0, seq, seq * 160, 1234) + payload,
                     (LOOPBACK, port))
