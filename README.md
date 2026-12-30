@@ -12,8 +12,8 @@ Native Voice support and conversation latency need an interactive test.
 
 ## Dashboard support
 
-Beta 7 requires palaia 3.1.0-rc7 or newer. palaia then gives the add-on the
-2 GB of memory its catalog entry asks for (`container.memory_mb`). ChatGPT in
+Beta 7 requires palaia 3.1.0-rc9 or newer. palaia then gives the add-on the
+2 GB of memory its catalog entry asks for (`memory_mb`). ChatGPT in
 Firefox nearly fills the 1 GB that every add-on had before.
 The dashboard renders the controls and meters directly. Only the ChatGPT
 browser uses the remote screen. Updating the add-on image alone cannot

@@ -7,6 +7,8 @@
   silent.
 - Tell a page on the wrong audio device apart from a second tab, so that the
   Phone page can name the real cause.
+- Requires palaia 3.1.0-rc9, the first version that reads the memory limit from
+  its new place in the catalog entry.
 
 ## 0.0.1-beta.6
 
