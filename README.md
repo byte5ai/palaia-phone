@@ -12,7 +12,7 @@ Native Voice support and conversation latency need an interactive test.
 
 ## Dashboard support
 
-Beta 6 requires palaia 3.1.0-rc7 or newer. palaia then gives the add-on the
+Beta 7 requires palaia 3.1.0-rc7 or newer. palaia then gives the add-on the
 2 GB of memory its catalog entry asks for (`container.memory_mb`). ChatGPT in
 Firefox nearly fills the 1 GB that every add-on had before.
 The dashboard renders the controls and meters directly. Only the ChatGPT
@@ -47,11 +47,11 @@ install the dashboard controls.
 5. With one active microphone and an active playback stream, choose
    **Testanruf starten**. Use **ChatGPT einblenden** to reopen a hidden
    browser or **Zu ChatGPT** to focus it.
-   The local peer sends a short tone followed by silence. It counts
+   The local peer says "Hello, this is a test call. Can you hear me?" and
+   then stays silent for the answer. It counts
    returning packets above a signal threshold. The two meters show peak
-   levels for the outgoing tone and the incoming audio over ten seconds.
-   Expand **Technische Details** for the measured packet counts. Ask the dot by typing to
-   speak during the test. The count cannot identify speech. **Anruf stoppen**
+   levels for the outgoing sentence and the incoming audio over ten seconds.
+   Expand **Technische Details** for the measured packet counts. The count cannot identify speech. **Anruf stoppen**
    ends this test early. Muted or paused streams block the test. A gap
    of one second, fewer than 450 distinct packets out of the expected 500
    or less than 100 ms of total signal makes the result unusable. No other party is connected.
