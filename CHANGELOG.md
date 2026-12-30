@@ -5,6 +5,8 @@
 - Speak to ChatGPT in the test call. The call only sent a short beep, which a
   voice chat does not treat as speech, so ChatGPT heard nothing and stayed
   silent.
+- Tell a page on the wrong audio device apart from a second tab, so that the
+  Phone page can name the real cause.
 
 ## 0.0.1-beta.6
 

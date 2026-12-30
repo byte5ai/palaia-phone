@@ -111,6 +111,9 @@ const pages = {
 };
 pages.in = pages.out = pages.checking;
 
+// The scene "extra" for a single tab on a device that is not the phone's.
+const wrongDevice = [2, "ChatGPT nutzt das falsche Audiogerät", "Starte ChatGPT neu und danach Voice. Du bleibst angemeldet.", "ChatGPT neu starten", "firefox", true];
+
 const labels = {
   checked: "Geprüft", waiting: "Wartet", tone: "Testton", active: "Aktiv",
   inactive: "Inaktiv", check: "Prüfen", ended: "Beendet", sent: "Gesendet",
@@ -130,7 +133,7 @@ function valid(state) {
     Array.isArray(state.routes) && state.routes.length === 2 &&
     state.routes.every(r => typeof r === "string" && Object.hasOwn(labels, r)) &&
     Array.isArray(state.levels) && state.levels.length === 2 && state.levels.every(level) &&
-    count(state.remainingMs) && state.remainingMs <= 10000 &&
+    [undefined, null, "tab", "device"].includes(state.cause) && count(state.remainingMs) && state.remainingMs <= 10000 &&
     count(state.packets) && count(state.active) && state.active <= state.packets;
 }
 
@@ -217,9 +220,9 @@ export function mount(host, open, RFB) {
 
   function update(state) {
     const {scene, routes, levels, remainingMs, active, packets} = state;
-    const changed = current?.scene !== scene;
+    const changed = current?.scene !== scene || current.cause !== state.cause;
     current = state;
-    const [step, title, intro, primary, action, error] = pages[scene];
+    const [step, title, intro, primary, action, error] = scene === "extra" && state.cause === "device" ? wrongDevice : pages[scene];
     if (changed) {
       el("track").innerHTML = ["Audio","Anmeldung","Voice","Testanruf"].map((label,i) => {
         const done = step > i || scene === "done";

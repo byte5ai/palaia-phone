@@ -84,7 +84,8 @@ The first connection sends the text frame `palaia.phone/v1` on open. The
 existing screen relay carries text and binary messages unchanged. Phone sends an initial JSON
 snapshot and updates it when state changes. The schema contains only the
 protocol version, revision, scene, allowed actions, browser availability,
-route states, two arrays of 100 coarse peaks (0–127), remaining milliseconds
+route states, the `cause` of the scene `extra` (`device` when a single page
+uses another audio device than the phone's, otherwise `tab`), two arrays of 100 coarse peaks (0–127), remaining milliseconds
 and packet counts. Each command contains exactly `action` and `revision`.
 The controller validates both against the current session. No command accepts
 a URL, browser arguments, credentials, phone number or audio data.
